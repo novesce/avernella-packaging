@@ -17,7 +17,7 @@
 
 Name:           avernella
 Version:        @VERSION@
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Independent Linux desktop client compatible with LINE
 
 License:        GPL-3.0-or-later AND MIT AND BSD-3-Clause
@@ -29,6 +29,10 @@ ExclusiveArch:  x86_64
 
 BuildRequires:  bsdtar
 BuildRequires:  patchelf
+# Fedora 46 defaults to OpenSSL 4. Require the package that ships libcrypto.so.3.
+%if 0%{?fedora} >= 46
+Requires:       openssl3-libs%{?_isa}
+%endif
 # Other shared library requirements come from the ELF dependencies.
 Recommends:     xdg-desktop-portal
 Recommends:     vulkan-loader

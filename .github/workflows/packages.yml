@@ -285,8 +285,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Rawhide (Fedora 46) moved to OpenSSL 4; the release links OpenSSL 3.
-        fedora: ['43', '44', '45']
+        fedora: ['43', '44', '45', 'rawhide']
     runs-on: ubuntu-latest
     container:
       image: fedora:${{ matrix.fedora }}
@@ -354,4 +353,4 @@ jobs:
           # Only the Fedora releases checked above. Waits for every chroot and
           # fails if any build fails.
           copr-cli build -r fedora-43-x86_64 -r fedora-44-x86_64 \
-            -r fedora-45-x86_64 novesce/avernella "${srpms[0]}"
+            -r fedora-45-x86_64 -r fedora-rawhide-x86_64 novesce/avernella "${srpms[0]}"
