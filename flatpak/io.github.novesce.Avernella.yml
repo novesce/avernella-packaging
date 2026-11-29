@@ -84,7 +84,7 @@ modules:
       strip: false
     build-commands:
       - mkdir deb vpx
-      - bsdtar -xf avernella_0.1+git93.f5488a3_amd64.deb 'data.tar.*'
+      - bsdtar -xf avernella_0.1+git94.a2deebe_amd64.deb 'data.tar.*'
       - bsdtar --no-same-owner -xf data.tar.* -C deb
       - rm data.tar.*
       - bsdtar -xf libvpx12_1.16.0-3_amd64.deb 'data.tar.*'
@@ -102,8 +102,8 @@ modules:
       - install -Dm644 vpx/usr/share/doc/libvpx12/copyright /app/share/licenses/libvpx/copyright
     sources:
       - type: file
-        url: https://github.com/novesce/avernella-packaging/releases/download/avernella-f5488a39d512ecf7c0ea8a8dde5609f99749716b/avernella_0.1+git93.f5488a3_amd64.deb
-        sha256: 79f9782f6ce357975acafedb7c3d0a7065a64b4010311a43a98a1b318ddc6cf9
+        url: https://github.com/novesce/avernella-packaging/releases/download/avernella-a2deebe25371970d7755abab8ce9b0242844762b/avernella_0.1+git94.a2deebe_amd64.deb
+        sha256: 670c4173462bf063f7bf96494ec6c9baccec0869f88bf0a591e3dcb932a14ae3
       - type: file
         url: https://launchpad.net/ubuntu/+archive/primary/+files/libvpx12_1.16.0-3_amd64.deb
         sha256: e1b852dfaa099fbcc60ab08d4e340553a7701c501544089609838c9417ba5fa0
