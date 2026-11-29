@@ -27,7 +27,10 @@ srpms=("$top"/SRPMS/avernella-*.src.rpm)
 [[ ${#rpms[@]} == 1 && ${#srpms[@]} == 1 ]]
 rpm -qp --requires "${rpms[0]}"
 dnf install -y --setopt=install_weak_deps=False "${rpms[0]}"
-rpm -V avernella
+if ! rpm -V avernella >&2; then
+    echo 'rpm -V found changed files in the installed package.' >&2
+    exit 1
+fi
 helpers=(/usr/lib/avernella/avernella-liff-gtk)
 if [[ -f /usr/lib/avernella/avernella-vulkan.so ]]; then
     helpers+=(/usr/lib/avernella/avernella-vulkan.so)
@@ -46,8 +49,22 @@ for elf in /usr/bin/avernella "${helpers[@]}"; do
         exit 1
     fi
 done
-# The bundled libvpx, not a system one, satisfies the release.
-ldd /usr/bin/avernella | grep -q 'libvpx\.so\.12 => /usr/lib/avernella/libvpx\.so\.12'
-! rpm -q --requires avernella | grep -q libvpx
-avernella --help
+# The bundled libvpx, not a system one, satisfies the release. Search
+# captured output: with pipefail, grep -q leaving early can kill ldd with
+# SIGPIPE once libmpv's dependencies make its output long.
+libs=$(LC_ALL=C ldd /usr/bin/avernella)
+if ! grep -q 'libvpx\.so\.12 => /usr/lib/avernella/libvpx\.so\.12' <<< "$libs"; then
+    echo 'libvpx.so.12 does not resolve to the bundled copy:' >&2
+    grep libvpx <<< "$libs" >&2 || true
+    exit 1
+fi
+requires=$(rpm -q --requires avernella)
+if grep libvpx <<< "$requires" >&2; then
+    echo 'The package must not require a system libvpx.' >&2
+    exit 1
+fi
+if ! avernella --help; then
+    echo 'avernella --help failed.' >&2
+    exit 1
+fi
 cp "${srpms[0]}" "$out/"
