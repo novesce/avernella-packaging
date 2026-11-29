@@ -12,10 +12,17 @@ import sys
 # The last source release before per-commit desktop builds began.
 LAST_LEGACY_RELEASE = "d4aaebce551217585572a58bc142979689720ea8"
 
+# Debian releases a Flatpak cannot repackage. cfb614f links Ubuntu's
+# libavcodec.so.62, libavutil.so.60 and libswscale.so.9, which the Flatpak
+# runtime lacks; from 5dfc45b the release links no FFmpeg library.
+SKIP = {"cfb614ffc7dbdc9c39b5e21131f6fd44aa6cf64d"}
+
 
 def worklist(commits, releases):
     missing = {"flatpak": []}
     for sha in commits:
+        if sha in SKIP:
+            continue
         assets = releases.get("avernella-" + sha, set())
         if not any(a.startswith("avernella_") and
                    a.endswith(f".{sha[:7]}_amd64.deb") for a in assets):

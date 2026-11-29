@@ -33,6 +33,12 @@ class PackageQueue(unittest.TestCase):
         releases["avernella-" + third].add(deb(third, 79))
         self.assertEqual(WORKLIST([first, second, third], releases)["flatpak"],
                          [first, third])
+        # A release the Flatpak runtime cannot load is never queued.
+        skipped = "cfb614ffc7dbdc9c39b5e21131f6fd44aa6cf64d"
+        releases["avernella-" + skipped] = {deb(skipped, 97)}
+        self.assertEqual(
+            WORKLIST([first, skipped, third], releases)["flatpak"],
+            [first, third])
 
     def test_debian_partial_releases(self):
         # Run the real gh JSON filter on synthetic API output without a token.
