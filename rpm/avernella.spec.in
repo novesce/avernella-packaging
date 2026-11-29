@@ -37,6 +37,8 @@ Requires:       openssl3-libs%{?_isa}
 Recommends:     xdg-desktop-portal
 Recommends:     vulkan-loader
 Recommends:     ffmpeg-free
+# libmpv.so.2 is opened at run time for the in-app video player.
+Recommends:     mpv-libs
 Suggests:       zbar-libs
 
 %description

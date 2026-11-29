@@ -96,7 +96,7 @@ Priority: optional
 Maintainer: novesce <120620395+novesce@users.noreply.github.com>
 Homepage: https://github.com/novesce/avernella
 Depends: $depends
-Recommends: ffmpeg, xdg-desktop-portal, libvulkan1
+Recommends: libmpv2, ffmpeg, xdg-desktop-portal, libvulkan1
 Description: Independent Linux client compatible with LINE
  A native GCC-built desktop client for LINE personal accounts.
 CONTROL
