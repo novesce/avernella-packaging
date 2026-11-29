@@ -44,12 +44,15 @@ HEADER
     makefiles+=(-f "$scratch/pango.mk")
 fi
 
+# libmpv-dev brings FFmpeg's development files; keep Avernella's own FFmpeg
+# call decoders off so the release links no FFmpeg soname that Fedora lacks.
 make -C "$src" "${makefiles[@]}" CC=gcc LIFF_BROWSER=1 LIFF_GTK=1 KEYRING=1 \
-    NATIVE_VULKAN=1 VOLK_DIR="$sdk/volk" VK_HEADERS="$sdk/headers/include" all check
+    NATIVE_VULKAN=1 VOLK_DIR="$sdk/volk" VK_HEADERS="$sdk/headers/include" \
+    CALL_HWDECODE=0 all check
 root="$scratch/package"
 private="$root/usr/lib/avernella"
 docs="$root/usr/share/doc/avernella"
-make -C "$src" install DESTDIR="$root" PREFIX=/usr
+make -C "$src" install DESTDIR="$root" PREFIX=/usr CALL_HWDECODE=0
 mkdir -p "$root/DEBIAN" "$docs" "$scratch/debian" "$out"
 install -m644 "$src/LICENSE" "$docs/copyright"
 install -m644 "$src"/analysis/*-LICENSE "$docs/"
