@@ -48,8 +48,8 @@
     <display_length compare="ge">640</display_length>
   </requires>
   <releases>
-    <release version="0.1+git95.9480c41" date="2026-11-29">
-      <url type="details">https://github.com/novesce/avernella/commit/9480c41f070ac3c9e58b251092647f5e2e5b22d3</url>
+    <release version="0.1+git99.e15faad" date="2026-11-29">
+      <url type="details">https://github.com/novesce/avernella/commit/e15faadf789b78bac7b719c0715a8888801af153</url>
     </release>
   </releases>
 </component>
