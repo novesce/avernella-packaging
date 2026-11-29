@@ -34,8 +34,15 @@ if [[ -f /usr/lib/avernella/avernella-vulkan.so ]]; then
 fi
 for elf in /usr/bin/avernella "${helpers[@]}"; do
     [[ -f "$elf" ]]
-    output=$(LC_ALL=C ldd -r "$elf" 2>&1)
-    if grep -E 'undefined symbol|not found' <<< "$output" >&2; then
+    # ldd -r exits non-zero on the same problems it reports; keep its
+    # output so a failure names the library or symbol instead of set -e
+    # ending the script without a word.
+    status=0
+    output=$(LC_ALL=C ldd -r "$elf" 2>&1) || status=$?
+    if grep -E 'undefined symbol|not found' <<< "$output" >&2 ||
+        [[ $status != 0 ]]; then
+        echo "ldd -r $elf exited with $status:" >&2
+        grep -vE '^\s+\S+\.so[^ ]* => /' <<< "$output" >&2 || true
         exit 1
     fi
 done
