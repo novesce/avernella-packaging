@@ -120,8 +120,12 @@ jobs:
             recipe="$RUNNER_TEMP/verified-recipes/$version"
             mkdir -p "$recipe"
             liney/recipe "$version" "$deb_sum" "$(< "$dir/license.sha256")" > "$recipe/PKGBUILD"
+            # makepkg 7 refuses a read-only start directory unless every
+            # directory it may write to is elsewhere, even for --printsrcinfo.
             docker run --rm --user nobody --network none --cap-drop ALL \
               --security-opt no-new-privileges \
+              -e BUILDDIR=/tmp -e PKGDEST=/tmp -e SRCDEST=/tmp \
+              -e SRCPKGDEST=/tmp -e LOGDEST=/tmp \
               -v "$recipe/PKGBUILD:/recipe/PKGBUILD:ro" -w /recipe \
               archlinux:base-devel makepkg --printsrcinfo > "$recipe/.SRCINFO"
           done < <(jq -r '.[] | [.version, .sha256] | @tsv' <<< "$RELEASES")
