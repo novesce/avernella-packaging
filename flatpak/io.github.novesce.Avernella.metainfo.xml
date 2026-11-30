@@ -4,7 +4,7 @@
   <name>Avernella</name>
   <summary>Independent desktop client compatible with LINE</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>GPL-3.0-or-later</project_license>
+  <project_license>GPL-3.0-or-later AND OFL-1.1</project_license>
   <developer id="io.github.novesce">
     <name>novesce</name>
   </developer>
@@ -48,8 +48,8 @@
     <display_length compare="ge">640</display_length>
   </requires>
   <releases>
-    <release version="0.1+git109.a4c19d5" date="2026-11-30">
-      <url type="details">https://github.com/novesce/avernella/commit/a4c19d54fcf746bf5c4fff4322cbabf05323f97d</url>
+    <release version="0.1+git112.017abc9" date="2026-11-30">
+      <url type="details">https://github.com/novesce/avernella/commit/017abc97cea5d36516b89254f1d26cee6d99626c</url>
     </release>
   </releases>
 </component>
