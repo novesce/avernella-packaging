@@ -10,6 +10,8 @@
 # and 44 only have libvpx.so.9. It is neither required nor provided.
 # Debian tags libcurl's symbols CURL_OPENSSL_4; Fedora's libcurl.so.4 has no
 # symbol versions and still satisfies them. libcurl.so.4 stays required.
+# %%install drops that version need from the binary, or the loader warns
+# "no version information available" on every start.
 %global __requires_exclude ^(libvpx\\.so\\.12|libcurl\\.so\\.4\\(CURL_OPENSSL_[0-9]+\\))
 %global __provides_exclude_from ^/usr/lib/avernella/.*$
 %global vpx_deb libvpx12_1.16.0-3_amd64.deb
@@ -17,7 +19,7 @@
 
 Name:           avernella
 Version:        @VERSION@
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Independent Linux desktop client compatible with LINE
 
 License:        GPL-3.0-or-later AND MIT AND BSD-3-Clause
@@ -25,10 +27,12 @@ URL:            https://github.com/novesce/avernella
 Source0:        https://github.com/novesce/avernella-packaging/releases/download/avernella-@SHA@/@DEB@
 # Ubuntu 26.04's libvpx, the build the release above links against.
 Source1:        https://launchpad.net/ubuntu/+archive/primary/+files/%{vpx_deb}
+Source2:        drop-verneed.py
 ExclusiveArch:  x86_64
 
 BuildRequires:  bsdtar
 BuildRequires:  patchelf
+BuildRequires:  python3
 # Fedora 46 defaults to OpenSSL 4. Require the package that ships libcrypto.so.3.
 %if 0%{?fedora} >= 46
 Requires:       openssl3-libs%{?_isa}
@@ -66,6 +70,7 @@ cp -a root/. %{buildroot}/
 install -Dm755 vpx/usr/lib/x86_64-linux-gnu/libvpx.so.12.0.0 \
     %{buildroot}/usr/lib/avernella/libvpx.so.12
 patchelf --set-rpath /usr/lib/avernella %{buildroot}/usr/bin/avernella
+python3 %{SOURCE2} %{buildroot}/usr/bin/avernella libcurl.so.4
 install -Dm644 root/usr/share/doc/avernella/copyright \
     %{buildroot}%{_licensedir}/%{name}/LICENSE
 install -Dm644 vpx/usr/share/doc/libvpx12/copyright \

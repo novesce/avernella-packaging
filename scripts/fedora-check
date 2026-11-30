@@ -12,11 +12,12 @@ debs=("$out"/avernella_*_amd64.deb)
 file=$(basename "${debs[0]}")
 sum=$(sha256sum "${debs[0]}" | cut -d' ' -f1)
 cat /etc/fedora-release
-dnf install -y --setopt=install_weak_deps=False rpm-build bsdtar patchelf
+dnf install -y --setopt=install_weak_deps=False rpm-build bsdtar patchelf python3
 top=$(mktemp -d)
 "$root/scripts/copr-recipe" "$file" "$sha" "$sum" "$top/SPECS"
 mkdir -p "$top/SOURCES"
 cp "${debs[0]}" "$top/SOURCES/"
+cp "$root/rpm/drop-verneed.py" "$top/SOURCES/"
 # Ubuntu's libvpx package; %prep checks its pinned SHA-256.
 vpx=$(rpmspec -P "$top/SPECS/avernella.spec" | awk '$1 == "Source1:" {print $2}')
 [[ "$vpx" =~ ^https://launchpad\.net/ubuntu/\+archive/primary/\+files/libvpx12_[0-9.-]+_amd64\.deb$ ]]
@@ -42,7 +43,7 @@ for elf in /usr/bin/avernella "${helpers[@]}"; do
     # ending the script without a word.
     status=0
     output=$(LC_ALL=C ldd -r "$elf" 2>&1) || status=$?
-    if grep -E 'undefined symbol|not found' <<< "$output" >&2 ||
+    if grep -E 'undefined symbol|not found|no version information' <<< "$output" >&2 ||
         [[ $status != 0 ]]; then
         echo "ldd -r $elf exited with $status:" >&2
         grep -vE '^\s+\S+\.so[^ ]* => /' <<< "$output" >&2 || true
