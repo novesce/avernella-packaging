@@ -120,7 +120,9 @@ jobs:
 
   arch:
     needs: latest
-    if: needs.latest.outputs.sha != ''
+    # Like fedora-plan: an older commit whose package failed must not skip
+    # the check of the current release.
+    if: ${{ !cancelled() && needs.latest.outputs.sha != '' }}
     outputs:
       validated: ${{ steps.plan.outputs.validated }}
     env:
@@ -185,7 +187,7 @@ jobs:
 
   aur-publish:
     needs: [arch, latest]
-    if: needs.arch.outputs.validated == 'true'
+    if: ${{ !cancelled() && needs.arch.result == 'success' && needs.arch.outputs.validated == 'true' }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
