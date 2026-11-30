@@ -5,6 +5,7 @@ pkgbase = avernella-bin
 	url = https://github.com/novesce/avernella
 	arch = x86_64
 	license = GPL-3.0-or-later
+	license = OFL-1.1
 	depends = glibc
 	depends = sdl2-compat
 	depends = cairo
