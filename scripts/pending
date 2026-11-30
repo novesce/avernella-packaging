@@ -17,10 +17,19 @@ git -C "$src" rev-list --reverse --topo-order HEAD |
         # AppArmor unprivileged userns restriction in test-security-sandbox.
         # 8bd5616 aborts test-media-player on Ubuntu's libmpv 0.41, whose
         # software renderer asserts on rotated clips; cfb614f fixes it.
+        # 86b31d6 to ed7cbaa build tests/event_ring.c with io_uring calls
+        # even without liburing, as on Debian, so it does not compile;
+        # 5db1a38 fixes it.
         case "$commit" in
             39cd697b1b1049d40392af8644be7cece5cd50ff|\
             8c5b4d1727a3c27f324dbe1ea747e9a5588ecb22|\
-            8bd5616ac257d9b94610c8ed33ff86f7b68678d6)
+            8bd5616ac257d9b94610c8ed33ff86f7b68678d6|\
+            86b31d68ce166b6bbed18a876be1d31eb0afc5b5|\
+            276a07fdfd8f48a71d8b94609412af25ea6be0e9|\
+            9ab857fed1011052d910ee31215ad58219d3c121|\
+            c34e560344e8705a2b669c12097ca0ef9c934c86|\
+            087fca99d3cf6a9167e973f48c213d1af9362023|\
+            ed7cbaa1dd2dea6d8bd6c192e1ed8dfb836c266e)
                 continue
                 ;;
         esac
