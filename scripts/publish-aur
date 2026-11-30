@@ -43,6 +43,12 @@ if [[ "$package" == avernella-bin && -f .SRCINFO ]]; then
 fi
 install -m644 "$dir"/{PKGBUILD,.SRCINFO} .
 git add -- PKGBUILD .SRCINFO
+# A package's install script, such as avernella-bin's first-run notice.
+for script in "$dir"/*.install; do
+    [[ -f "$script" && ! -L "$script" ]] || continue
+    install -m644 "$script" .
+    git add -- "${script##*/}"
+done
 if git diff --cached --quiet; then
     exit 0
 fi

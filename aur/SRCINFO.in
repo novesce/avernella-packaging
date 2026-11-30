@@ -1,8 +1,9 @@
 pkgbase = avernella-bin
-	pkgdesc = Native Linux client for LINE, packaged from the Avernella Ubuntu release
+	pkgdesc = Unofficial native Linux client for LINE, packaged from the Avernella Ubuntu release
 	pkgver = @VERSION@
 	pkgrel = 1
 	url = https://github.com/novesce/avernella
+	install = avernella-bin.install
 	arch = x86_64
 	license = GPL-3.0-or-later
 	license = OFL-1.1

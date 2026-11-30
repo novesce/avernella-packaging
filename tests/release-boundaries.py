@@ -35,6 +35,11 @@ class ReleaseBoundaries(unittest.TestCase):
         self.assertIn("libvpx.so=11-64", (recipe / "PKGBUILD").read_text())
         self.assertIn("optdepends = wpewebkit", (recipe / ".SRCINFO").read_text())
         self.assertIn(f"/avernella-{SHA}/{DEB}", (recipe / ".SRCINFO").read_text())
+        # The first-install notice ships with the recipe and is declared.
+        self.assertIn("ABSOLUTELY NO WARRANTY",
+                      (recipe / "avernella-bin.install").read_text())
+        self.assertIn("install = avernella-bin.install",
+                      (recipe / ".SRCINFO").read_text())
 
         if shutil.which("makepkg") and os.geteuid() != 0:
             actual = subprocess.check_output(["makepkg", "--printsrcinfo"],

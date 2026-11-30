@@ -2,7 +2,7 @@
 pkgname=avernella-bin
 pkgver=@VERSION@
 pkgrel=1
-pkgdesc='Native Linux client for LINE, packaged from the Avernella Ubuntu release'
+pkgdesc='Unofficial native Linux client for LINE, packaged from the Avernella Ubuntu release'
 arch=('x86_64')
 url='https://github.com/novesce/avernella'
 license=('GPL-3.0-or-later' 'OFL-1.1')
@@ -21,6 +21,7 @@ source=("https://github.com/novesce/avernella-packaging/releases/download/averne
 sha256sums=('@SUM@')
 noextract=("$_deb")
 options=('!strip' '!debug')
+install=avernella-bin.install
 
 package() {
     bsdtar -xOf "$srcdir/$_deb" data.tar.xz | bsdtar --no-same-owner -xf - -C "$pkgdir"

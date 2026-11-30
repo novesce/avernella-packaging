@@ -30,3 +30,4 @@ case "${fields[2]}" in
 esac
 sed "${replace[@]}" -e "$recipe_wpe" "$templates/PKGBUILD.in" > "$out/PKGBUILD"
 sed "${replace[@]}" -e "$srcinfo_wpe" "$templates/SRCINFO.in" > "$out/.SRCINFO"
+install -m644 "$templates/avernella-bin.install" "$out/avernella-bin.install"
