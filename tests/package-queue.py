@@ -39,6 +39,12 @@ class PackageQueue(unittest.TestCase):
         self.assertEqual(
             WORKLIST([first, skipped, third], releases)["flatpak"],
             [first, third])
+        # Releases linked against the bundled libmpv are eligible again.
+        linked_mpv = "5dfc45b74eb65ef556bf0f2e9d3d3a6af3262ed0"
+        releases["avernella-" + linked_mpv] = {deb(linked_mpv, 98)}
+        self.assertEqual(
+            WORKLIST([first, skipped, linked_mpv, third], releases)["flatpak"],
+            [first, linked_mpv, third])
 
     def test_debian_partial_releases(self):
         # Run the real gh JSON filter on synthetic API output without a token.

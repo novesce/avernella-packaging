@@ -160,15 +160,50 @@ jobs:
             test -x /app/lib/avernella/avernella-liff-gtk
             test -f /app/lib/avernella/avernella-vulkan.so
             test -f /app/lib/libzbar.so.0
+            test -f /app/lib/libmpv.so.2
             command -v ffmpeg ffplay >/dev/null
-            # The Ubuntu binaries resolve against the runtime and /app/lib.
+            # The Ubuntu binaries and libmpv resolve against the runtime and /app/lib.
             for elf in /app/bin/avernella /app/lib/avernella/avernella-liff-gtk \
-                /app/lib/avernella/avernella-vulkan.so; do
+                /app/lib/avernella/avernella-vulkan.so /app/lib/libmpv.so.2; do
               if LC_ALL=C ldd -r "$elf" 2>&1 | grep -E "not found|undefined symbol"; then
                 exit 1
               fi
             done
             ldd /app/bin/avernella | grep -q "libvpx.so.12 => /app/lib/libvpx.so.12"
+          '
+          flatpak run --command=python3 io.github.novesce.Avernella -c '
+          import ctypes
+
+          mpv = ctypes.CDLL("libmpv.so.2")
+          mpv.mpv_client_api_version.restype = ctypes.c_ulong
+          if mpv.mpv_client_api_version() >> 16 != 2:
+              raise RuntimeError("Avernella requires libmpv client API major version 2")
+          for name in (
+              "mpv_command_async", "mpv_create", "mpv_error_string",
+              "mpv_initialize", "mpv_observe_property", "mpv_render_context_create",
+              "mpv_render_context_free", "mpv_render_context_render",
+              "mpv_render_context_set_update_callback", "mpv_render_context_update",
+              "mpv_request_log_messages", "mpv_set_option_string",
+              "mpv_set_property_async", "mpv_terminate_destroy", "mpv_wait_event",
+              "mpv_wakeup",
+          ):
+              getattr(mpv, name)
+          mpv.mpv_create.restype = ctypes.c_void_p
+          handle = mpv.mpv_create()
+          if not handle:
+              raise RuntimeError("mpv_create failed")
+          mpv.mpv_set_option_string.argtypes = [
+              ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p,
+          ]
+          for name, value in ((b"config", b"no"), (b"vo", b"null"), (b"ao", b"null")):
+              if mpv.mpv_set_option_string(handle, name, value) != 0:
+                  raise RuntimeError("Could not configure libmpv")
+          mpv.mpv_initialize.argtypes = [ctypes.c_void_p]
+          if mpv.mpv_initialize(handle) != 0:
+              raise RuntimeError("mpv_initialize failed")
+          mpv.mpv_terminate_destroy.argtypes = [ctypes.c_void_p]
+          mpv.mpv_terminate_destroy.restype = None
+          mpv.mpv_terminate_destroy(handle)
           '
 
       - name: Upload Flatpak bundle artifact
@@ -243,7 +278,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes="GNOME 49 runtime Flatpak (with WebKitGTK LIFF browser), repackaged from the verified Ubuntu release of Avernella $VERSION (https://github.com/novesce/avernella/commit/$SHA). Install with: flatpak install --user ./$bundle"
+          notes="GNOME 49 runtime Flatpak (with WebKitGTK LIFF browser and libmpv video playback), repackaged from the verified Ubuntu release of Avernella $VERSION (https://github.com/novesce/avernella/commit/$SHA). Install with: flatpak install --user ./$bundle"
           if gh release view flatpak-latest >/dev/null 2>&1; then
             for old in $(gh release view flatpak-latest --json assets --jq '.assets[].name'); do
               gh release delete-asset flatpak-latest "$old" -y

@@ -73,10 +73,62 @@ modules:
         url: https://github.com/fukuchi/libqrencode/archive/refs/tags/v4.1.1.tar.gz
         sha256: 5385bc1b8c2f20f3b91d258bf8ccc8cf62023935df2d2676b5b67049f31a049c
 
+  - name: libass
+    config-opts:
+      - --disable-static
+      - --enable-fontconfig
+      - --enable-harfbuzz
+    post-install:
+      - install -Dm644 COPYING /app/share/licenses/libass/COPYING
+    sources:
+      - type: archive
+        url: https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz
+        sha256: 2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc
+
+  - name: libplacebo
+    buildsystem: meson
+    config-opts:
+      - -Ddemos=false
+      - -Dtests=false
+      - -Dvulkan=disabled
+      - -Dopengl=disabled
+      - -Dglslang=disabled
+      - -Dshaderc=disabled
+    post-install:
+      - install -Dm644 ../LICENSE /app/share/licenses/libplacebo/LICENSE
+    sources:
+      - type: archive
+        url: https://code.videolan.org/videolan/libplacebo/-/archive/v7.387.0/libplacebo-v7.387.0.tar.gz
+        sha256: 3bf5d72786682c194387c33d563872f6bfe202a9816f9dde6535a31a9b2e0d74
+
+  - name: libmpv
+    buildsystem: meson
+    config-opts:
+      - -Dcplayer=false
+      - -Dlibmpv=true
+      - -Dbuild-date=false
+      - -Dtests=false
+      - -Dmanpage-build=disabled
+      - -Dlua=disabled
+      - -Djavascript=disabled
+      - -Dgl=disabled
+      - -Dvulkan=disabled
+      - -Dwayland=disabled
+      - -Dx11=disabled
+      - -Ddrm=disabled
+      - -Dpulse=enabled
+    post-install:
+      - install -d /app/share/licenses/mpv
+      - install -m644 ../Copyright ../LICENSE.GPL ../LICENSE.LGPL /app/share/licenses/mpv/
+    sources:
+      - type: archive
+        url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz
+        sha256: bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd
+
   # Avernella itself is the verified Ubuntu release, as in the AUR and COPR
-  # packages. The GNOME runtime provides its libraries except qrencode
-  # (built above) and libvpx.so.12: the runtime has libvpx.so.11, so Ubuntu
-  # 26.04's libvpx12, which the release links against, goes in /app/lib.
+  # packages. The modules above supply libmpv and the libraries missing from
+  # the GNOME runtime. The runtime has libvpx.so.11, so Ubuntu 26.04's
+  # libvpx12, which the release links against, goes in /app/lib too.
   - name: avernella
     buildsystem: simple
     build-options:
