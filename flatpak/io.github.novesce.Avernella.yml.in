@@ -97,6 +97,7 @@ modules:
       - install -Dm644 io.github.novesce.Avernella.metainfo.xml /app/share/metainfo/io.github.novesce.Avernella.metainfo.xml
       - install -Dm644 deb/usr/share/icons/hicolor/256x256/apps/avernella.png /app/share/icons/hicolor/256x256/apps/io.github.novesce.Avernella.png
       - install -Dm644 deb/usr/share/icons/hicolor/64x64/apps/avernella.png /app/share/icons/hicolor/64x64/apps/io.github.novesce.Avernella.png
+      - if [ -d deb/usr/share/avernella ]; then cp -a deb/usr/share/avernella /app/share/; fi
       - install -d /app/share/licenses/avernella
       - cp -a deb/usr/share/doc/avernella/. /app/share/licenses/avernella/
       - install -Dm644 vpx/usr/share/doc/libvpx12/copyright /app/share/licenses/libvpx/copyright

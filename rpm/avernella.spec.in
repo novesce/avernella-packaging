@@ -22,7 +22,7 @@ Version:        @VERSION@
 Release:        3%{?dist}
 Summary:        Independent Linux desktop client compatible with LINE
 
-License:        GPL-3.0-or-later AND MIT AND BSD-3-Clause
+License:        GPL-3.0-or-later AND MIT AND BSD-3-Clause AND OFL-1.1
 URL:            https://github.com/novesce/avernella
 Source0:        https://github.com/novesce/avernella-packaging/releases/download/avernella-@SHA@/@DEB@
 # Ubuntu 26.04's libvpx, the build the release above links against.
@@ -67,6 +67,11 @@ bsdtar --no-same-owner -xf data.tar.* -C vpx
 
 %install
 cp -a root/. %{buildroot}/
+# The bundled UI font (Google Sans), in releases that have it.
+: > font.files
+if [ -d root/usr/share/avernella ]; then
+    echo /usr/share/avernella/ >> font.files
+fi
 install -Dm755 vpx/usr/lib/x86_64-linux-gnu/libvpx.so.12.0.0 \
     %{buildroot}/usr/lib/avernella/libvpx.so.12
 patchelf --set-rpath /usr/lib/avernella %{buildroot}/usr/bin/avernella
@@ -76,7 +81,7 @@ install -Dm644 root/usr/share/doc/avernella/copyright \
 install -Dm644 vpx/usr/share/doc/libvpx12/copyright \
     %{buildroot}%{_licensedir}/%{name}/libvpx-copyright
 
-%files
+%files -f font.files
 %license %{_licensedir}/%{name}/
 %doc /usr/share/doc/avernella/
 /usr/bin/avernella

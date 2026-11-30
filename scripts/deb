@@ -58,6 +58,10 @@ install -m644 "$src/LICENSE" "$docs/copyright"
 install -m644 "$src"/analysis/*-LICENSE "$docs/"
 install -m644 "$json_c/COPYING" "$docs/json-c-copyright"
 install -m644 "$rnnoise/COPYING" "$docs/rnnoise-copyright"
+# Avernella bundles Google Sans (SIL OFL 1.1) from its 2026-11-30 commits on.
+if [[ -f "$src/data/fonts/OFL.txt" ]]; then
+    install -m644 "$src/data/fonts/OFL.txt" "$docs/google-sans-copyright"
+fi
 printf '%s\n' "$commit" > "$docs/source-commit"
 if [[ "$src" == "$scratch/source" ]]; then
     git -C "$src" diff --binary HEAD > "$out/packaging.patch"
