@@ -20,7 +20,7 @@
 Name:           avernella
 Version:        @VERSION@
 Release:        3%{?dist}
-Summary:        Independent Linux desktop client compatible with LINE
+Summary:        Unofficial Linux desktop client compatible with LINE
 
 License:        GPL-3.0-or-later AND MIT AND BSD-3-Clause AND OFL-1.1
 URL:            https://github.com/novesce/avernella
@@ -49,6 +49,10 @@ Suggests:       zbar-libs
 Avernella is an independent native C Linux desktop client compatible with LINE
 personal accounts. Includes the native Vulkan renderer module and the in-app
 LIFF browser helper.
+
+Avernella is unofficial and not affiliated with LY Corporation. It comes with
+ABSOLUTELY NO WARRANTY. LINE may restrict accounts that use unofficial
+clients; for an account you cannot afford to lose, use an official LINE app.
 
 Repackaged from the verified Ubuntu release built from
 https://github.com/novesce/avernella/commit/@SHA@
