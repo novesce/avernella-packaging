@@ -117,11 +117,28 @@ jobs:
           VERSION: ${{ steps.plan.outputs.version }}
         run: |
           mkdir -p out/flatpak
+          # A just-published release asset can answer 503 for a while, and
+          # flatpak-builder does not retry, so fetch (and checksum) every
+          # source first with backoff, then build only from that cache.
+          for wait in 15 30 60 120 0; do
+            if flatpak-builder --download-only --force-clean --sandbox \
+                --user --disable-rofiles-fuse \
+                out/flatpak/build flatpak/io.github.novesce.Avernella.yml; then
+              break
+            fi
+            if (( wait == 0 )); then
+              echo "Could not download the Flatpak sources." >&2
+              exit 1
+            fi
+            echo "Source download failed; retrying in ${wait}s." >&2
+            sleep "$wait"
+          done
           flatpak-builder \
             --force-clean \
             --sandbox \
             --user \
             --disable-rofiles-fuse \
+            --disable-download \
             --ccache \
             --repo=out/flatpak/repo \
             out/flatpak/build \
