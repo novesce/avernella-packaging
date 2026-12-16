@@ -14,8 +14,7 @@ optdepends=('xorg-xwayland: run on a Wayland desktop'
             'pipewire: stereo spatial effects'
             'pipewire-pulse: route audio through spatial effects'
             'libpulse: control spatial effects with pactl'
-            'android-tools: control the optional Android player via adb'
-            'jre-openjdk: run the Android SDK tools for APKM installation'
+            'libsecret: remember Apple Music API tokens in the desktop keyring'
             'noto-fonts-cjk: Chinese, Japanese and Korean text')
 provides=("girlie-music=$pkgver")
 conflicts=('girlie-music')

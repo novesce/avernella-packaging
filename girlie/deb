@@ -88,7 +88,7 @@ Depends: ca-certificates, dbus, ffmpeg, libmpv2, util-linux, libc6, libgcc-s1, l
  libgl1, libgtk-3-0t64, libice6, libsm6, libx11-6, libxcursor1, libxext6, libxfixes3,
  libxi6, libxrandr2, libxrender1
 Recommends: firefox | firefox-esr, xwayland, xdg-desktop-portal
-Suggests: adb, pipewire-bin, pulseaudio-utils, fonts-noto-cjk
+Suggests: libsecret-tools, pipewire-bin, pulseaudio-utils, fonts-noto-cjk
 Description: Independent Apple Music client for Linux
  Browse Apple Music, stream live radio and play local music with a native
  desktop interface. Apple Music streaming requires Firefox. Full songs
