@@ -104,3 +104,35 @@ The [Liney workflow](.github/workflows/liney-aur.yml) checks [Cytech Team’s st
 To check for releases immediately, run `gh workflow run liney-aur.yml -R novesce/avernella-packaging`.
 
 The workflow checks that the AUR package belongs to `novesce`. After an AUR account rename, set the packaging repository’s Actions variable `AUR_MAINTAINER` to the new username.
+
+## Girlie Music
+
+Install [girlie-music-bin](https://aur.archlinux.org/packages/girlie-music-bin)
+on Arch Linux or CachyOS with `yay -S girlie-music-bin`. On Debian 13 or
+Ubuntu 24.04 (amd64), download the newest
+[Girlie Music Debian package](https://github.com/novesce/avernella-packaging/releases?q=girlie-music)
+and run `sudo apt install ./girlie-music_*_amd64.deb`. The .NET 10 runtime
+is included. Use native Firefox for Apple Music playback. See the
+[client README](https://github.com/novesce/girlie-music#binary-packages)
+for sign-in, optional features and per-user installs.
+
+The [Girlie workflow](.github/workflows/girlie-music.yml) checks the tip of
+`novesce/girlie-music:main` every 20 minutes. GitHub can delay scheduled jobs.
+Multiple pushes between checks produce one build of the latest revision.
+To run a check immediately, use
+`gh workflow run girlie-music.yml -R novesce/avernella-packaging --ref main`.
+
+CI tests the player, builds a self-contained x86-64 package, installs it on
+Ubuntu and checks the window and media controls on a private display. A
+release tagged `girlie-music-<full source commit>` contains the Debian package,
+source archive and SHA256SUMS. Avernella keeps its own latest release.
+The Arch job checks the Debian asset against both GitHub's digest and
+SHA256SUMS, then builds, installs and launches the Arch package in a clean
+container. A separate job uses the shared AUR maintainer key only to publish
+the recipe from the checked-in template. The account must match
+`AUR_MAINTAINER` (default `novesce`).
+
+Rerunning the workflow reuses the existing release and retries any missing
+AUR update. For an Arch packaging fix alone, increment `pkgrel` in
+[the recipe](girlie/PKGBUILD.in). A Debian payload change needs a new
+Girlie Music source revision. Published Debian files are never overwritten.

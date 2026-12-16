@@ -1,0 +1,209 @@
+name: Package Girlie Music for Debian and the AUR
+
+on:
+  schedule:
+    - cron: '9,29,49 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'girlie/**'
+      - '.github/workflows/girlie-music.yml'
+      - 'aur/known_hosts'
+      - 'scripts/publish-aur'
+  workflow_dispatch:
+
+concurrency:
+  group: girlie-music-packages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    if: github.repository == 'novesce/avernella-packaging' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      deb: ${{ steps.plan.outputs.deb }}
+      build: ${{ steps.plan.outputs.build }}
+      arch: ${{ steps.plan.outputs.arch }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check the latest Girlie Music revision
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUR_MAINTAINER: ${{ vars.AUR_MAINTAINER }}
+        run: girlie/plan | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SHA: ${{ needs.plan.outputs.sha }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      DEB: ${{ needs.plan.outputs.deb }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Fetch the selected revision and archive its source
+        run: |
+          git clone -q --single-branch --branch main https://github.com/novesce/girlie-music.git upstream
+          git -C upstream merge-base --is-ancestor "$SHA" origin/main
+          git -C upstream checkout -q --detach "$SHA"
+          mkdir -p out/source out/release
+          git -C upstream archive --prefix=girlie-music/ "$SHA" | tar -xf - -C out/source
+          git archive --prefix=avernella-packaging/ HEAD | tar -xf - -C out/source
+          tar -C out/source -czf out/release/girlie-music-source.tar.gz girlie-music avernella-packaging
+      - name: Test the C# player, media controls and Apple adapters
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends desktop-file-utils dbus-daemon fonts-dejavu-core \
+            libglib2.0-bin libmpv2 ffmpeg xvfb xauth xdotool
+          GIRLIE_TEST_MEDIA=1 dbus-run-session -- dotnet run --project upstream/tests/Tests.csproj -c Release
+          upstream/tests/check-player.sh
+      - name: Package and launch on Ubuntu
+        run: |
+          girlie/deb upstream "$VERSION" out/release
+          sudo apt-get install -y --no-install-recommends "./out/release/$DEB"
+          desktop-file-validate /usr/share/applications/girlie-music.desktop
+          grep -Fxq "$SHA" /usr/share/doc/girlie-music/source-commit
+          timeout -k 5s 45s dbus-run-session -- xvfb-run -a girlie/smoke
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ needs.plan.outputs.tag }}
+          path: |
+            out/release/girlie-music_*_amd64.deb
+            out/release/girlie-music-source.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
+
+  release:
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.plan.outputs.tag }}
+          path: release
+      - name: Publish a new version without moving Avernella's latest release
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.plan.outputs.sha }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          DEB: ${{ needs.plan.outputs.deb }}
+        run: |
+          for file in "$DEB" girlie-music-source.tar.gz; do
+            [[ -f "$file" && ! -L "$file" && -s "$file" ]]
+          done
+          sha256sum "$DEB" girlie-music-source.tar.gz > SHA256SUMS
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "Girlie Music $VERSION" \
+            --notes "Linux amd64 with .NET 10 included. Built on Ubuntu 24.04 from https://github.com/novesce/girlie-music/commit/$SHA. On Arch Linux and CachyOS install girlie-music-bin from the AUR." \
+            "$DEB" girlie-music-source.tar.gz SHA256SUMS
+
+  arch:
+    needs: [plan, release]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      (needs.release.result == 'success' || needs.plan.outputs.arch == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SHA: ${{ needs.plan.outputs.sha }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      DEB: ${{ needs.plan.outputs.deb }}
+    outputs:
+      digest: ${{ steps.verify.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify the released Debian file against GitHub and SHA256SUMS
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          digest=$(girlie/digest "$TAG" "$DEB")
+          mkdir out
+          gh release download "$TAG" -D out -p "$DEB" -p SHA256SUMS
+          cd out
+          grep -Fxq "$digest  $DEB" SHA256SUMS
+          printf '%s  %s\n' "$digest" "$DEB" | sha256sum --strict --check
+          test "$(dpkg-deb -f "$DEB" Package)" = girlie-music
+          test "$(dpkg-deb -f "$DEB" Architecture)" = amd64
+          test "$(dpkg-deb -f "$DEB" Version)" = "$VERSION"
+          dpkg-deb --fsys-tarfile "$DEB" | tar -xOf - ./usr/share/doc/girlie-music/source-commit | grep -Fx "$SHA"
+          ../girlie/recipe "$SHA" "$VERSION" "$digest" > PKGBUILD
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Build, install and launch on Arch Linux
+        run: |
+          docker run --rm --pull=always -v "$PWD/girlie:/recipe:ro" -v "$PWD/out:/out:ro" \
+            archlinux:base-devel /recipe/arch-check /out
+
+  aur:
+    needs: [plan, arch]
+    if: >-
+      !cancelled() && needs.arch.result == 'success' && needs.arch.outputs.digest != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Recreate the tested recipe and check that the release is still current
+        id: prepare
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          DEB: ${{ needs.plan.outputs.deb }}
+          DIGEST: ${{ needs.arch.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+          AUR_MAINTAINER: ${{ vars.AUR_MAINTAINER }}
+        run: |
+          mkdir recipe
+          girlie/recipe "$SHA" "$VERSION" "$DIGEST" > recipe/PKGBUILD
+          docker run --rm --user nobody --network none --cap-drop ALL --security-opt no-new-privileges \
+            -e BUILDDIR=/tmp -e PKGDEST=/tmp -e SRCDEST=/tmp -e SRCPKGDEST=/tmp -e LOGDEST=/tmp \
+            -v "$PWD/recipe/PKGBUILD:/recipe/PKGBUILD:ro" -w /recipe \
+            archlinux:base-devel makepkg --printsrcinfo > recipe/.SRCINFO
+          grep -Fxq 'pkgbase = girlie-music-bin' recipe/.SRCINFO
+          grep -Fq "sha256sums = $DIGEST" recipe/.SRCINFO
+          [[ "$(girlie/digest "$TAG" "$DEB")" == "$DIGEST" ]]
+          latest=$(git ls-remote --exit-code https://github.com/novesce/girlie-music.git refs/heads/main)
+          [[ "${latest%%$'\t'*}" == "$SHA" ]] || { echo 'Newer revision pending.'; exit 0; }
+          girlie/aur-needed "$VERSION" "$(awk '$1 == "pkgrel" {print $3}' recipe/.SRCINFO)" >> "$GITHUB_OUTPUT"
+      - name: Push PKGBUILD and .SRCINFO to the AUR
+        if: steps.prepare.outputs.arch == 'true'
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: scripts/publish-aur recipe girlie-music-bin

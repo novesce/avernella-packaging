@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Run inside an ephemeral archlinux:base-devel container with read-only inputs.
+set -euo pipefail
+out=$(realpath "${1:?Directory containing PKGBUILD and the verified DEB required}")
+smoke=$(realpath "$(dirname "$0")/smoke")
+[[ $(id -u) == 0 && -f "$out/PKGBUILD" ]]
+pacman -Syu --needed --noconfirm desktop-file-utils xorg-server-xvfb xdotool ttf-dejavu
+useradd -m builder
+cd /home/builder
+install -m644 "$out/PKGBUILD" .
+runuser -u builder -- makepkg --printsrcinfo > .SRCINFO
+version=$(awk '$1 == "pkgver" { print $3 }' .SRCINFO)
+[[ $version =~ ^0\.1\+git[1-9][0-9]*\.[a-f0-9]{7}$ ]]
+deb="girlie-music_${version}_amd64.deb"
+install -m644 "$out/$deb" .
+mapfile -t deps < <(awk '$1 == "depends" { print $3 }' .SRCINFO)
+pacman -S --needed --noconfirm -- "${deps[@]}"
+runuser -u builder -- makepkg --cleanbuild --noconfirm --nocolor
+packages=(girlie-music-bin-*.pkg.tar.zst)
+[[ ${#packages[@]} == 1 && -f "${packages[0]}" ]]
+pacman -U --noconfirm "${packages[0]}"
+pacman -Qk girlie-music-bin
+commit=$(cat /usr/share/doc/girlie-music/source-commit)
+[[ $commit =~ ^[0-9a-f]{40}$ && ${commit:0:7} == "${version##*.}" ]]
+grep -Fq "/releases/download/girlie-music-$commit/$deb" .SRCINFO
+
+desktop=/usr/share/applications/girlie-music.desktop
+desktop-file-validate "$desktop"
+grep -Fxq 'Exec=girlie-music' "$desktop"
+grep -Fxq 'Icon=girlie-music' "$desktop"
+[[ -s /usr/share/icons/hicolor/scalable/apps/girlie-music.svg &&
+   -s /usr/share/icons/hicolor/256x256/apps/girlie-music.png ]]
+app=/usr/lib/girlie-music
+[[ -x /usr/bin/girlie-music && -x "$app/girlie-music" && -s "$app/libcoreclr.so" &&
+   -s /usr/lib/libmpv.so.2 && -x /usr/bin/firefox ]]
+for elf in "$app/girlie-music" "$app/createdump" "$app"/*.so; do
+    runuser -u builder -- /usr/lib/ld-linux-x86-64.so.2 --list "$elf" > /dev/null
+done
+# Minimal container images have no machine ID until first boot.
+if [[ ! -s /etc/machine-id ]]; then dbus-uuidgen > /etc/machine-id; fi
+install -d -m1777 /tmp/.X11-unix
+runuser -u builder -- timeout -k 5s 45s dbus-run-session -- xvfb-run -a "$smoke"

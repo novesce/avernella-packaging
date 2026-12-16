@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+tag=${1:?Release tag}
+deb=${2:?Debian file}
+gh api "repos/novesce/avernella-packaging/releases/tags/$tag" |
+    jq -er --arg deb "$deb" --arg tag "$tag" '
+        select(.tag_name == $tag and .draft == false) |
+        [.assets[] | select(.name == $deb and .state == "uploaded" and .size > 0)] |
+        select(length == 1) | .[0].digest | select(test("^sha256:[a-f0-9]{64}$")) | .[7:]'

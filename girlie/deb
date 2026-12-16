@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Build the common Debian and AUR payload from a tested Girlie Music checkout.
+set -euo pipefail
+umask 022
+src=$(realpath "${1:?Path to a Girlie Music checkout is required}")
+version=${2:?Version is required}
+out=$(realpath -m "${3:?Output directory is required}")
+commit=$(git -C "$src" rev-parse HEAD)
+[[ "$version" =~ ^0\.1\+git[1-9][0-9]*\.[a-f0-9]{7}$ && "${version##*.}" == "${commit:0:7}" ]] || {
+    echo 'Invalid package version or source revision.' >&2
+    exit 1
+}
+SOURCE_DATE_EPOCH=$(git -C "$src" log -1 --format=%ct)
+export SOURCE_DATE_EPOCH DOTNET_CLI_TELEMETRY_OPTOUT=1
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+root="$scratch/package"
+app="$root/usr/lib/girlie-music"
+share="$root/usr/share"
+docs="$share/doc/girlie-music"
+mkdir -p "$root/DEBIAN" "$root/usr/bin" "$docs" "$out"
+
+dotnet publish "$src/GirlieMusic.csproj" -c Release -r linux-x64 --self-contained true \
+    -p:ContinuousIntegrationBuild=true -p:DebugType=None -p:DebugSymbols=false \
+    -p:InformationalVersion="$version" -p:IncludeSourceRevisionInInformationalVersion=false \
+    -o "$app"
+# The optional runtime tracing plugin links against the obsolete liblttng-ust.so.0.
+rm -f "$app/libcoreclrtraceptprovider.so"
+find "$app" -type f -exec chmod 0644 {} +
+chmod 0755 "$app/girlie-music" "$app/createdump"
+test -s "$app/libcoreclr.so"
+test -s "$app/girlie-music.dll"
+
+cat > "$root/usr/bin/girlie-music" <<'LAUNCHER'
+#!/bin/sh
+if [ -z "${GIRLIE_FIREFOX:-}" ] && [ ! -x /usr/bin/firefox ] && [ -x /usr/bin/firefox-esr ]; then
+    export GIRLIE_FIREFOX=/usr/bin/firefox-esr
+fi
+exec /usr/lib/girlie-music/girlie-music "$@"
+LAUNCHER
+chmod 0755 "$root/usr/bin/girlie-music"
+install -Dm644 "$src/desktop/girlie-music.desktop" "$share/applications/girlie-music.desktop"
+install -Dm644 "$src/assets/girlie-music.svg" "$share/icons/hicolor/scalable/apps/girlie-music.svg"
+install -Dm644 "$src/assets/girlie-music.png" "$share/icons/hicolor/256x256/apps/girlie-music.png"
+install -m644 "$src/LICENSE" "$docs/copyright"
+install -m644 "$src/assets/fonts/OFL.txt" "$docs/google-sans-copyright"
+install -m644 "$src/third_party/Kapple-Music/LICENSE" "$docs/kapple-copyright"
+printf '%s\n' "$commit" > "$docs/source-commit"
+
+# Collect notices only for libraries in the published app, using the exact
+# NuGet package versions selected by the SDK (including its runtime pack).
+python3 - "$src/obj/project.assets.json" "$app/girlie-music.deps.json" > "$docs/third-party-notices" <<'PY'
+import json
+from pathlib import Path
+import sys
+from xml.etree import ElementTree
+
+folders = json.loads(Path(sys.argv[1]).read_text())["packageFolders"]
+libs = json.loads(Path(sys.argv[2]).read_text())["libraries"]
+notices = {}
+for library, meta in libs.items():
+    if meta["type"] == "project":
+        continue
+    name = library.removeprefix("runtimepack.").lower()
+    package = next(Path(root) / name for root in folders if (Path(root) / name).is_dir())
+    spec = ElementTree.parse(next(package.glob("*.nuspec")))
+    if spec.findtext(".//{*}license") != "MIT":
+        raise SystemExit(f"Review the license for {library} before packaging")
+    print(library, "MIT", spec.findtext(".//{*}copyright"))
+    for file in sorted(package.iterdir()):
+        if file.name.lower() in {"license.txt", "third-party-notices.txt"}:
+            notices.setdefault(file.read_text(encoding="utf-8-sig"), []).append(library)
+for text, names in notices.items():
+    print("\n" + ", ".join(names) + "\n" + text)
+PY
+
+cat > "$root/DEBIAN/control" <<CONTROL
+Package: girlie-music
+Version: $version
+Architecture: amd64
+Section: sound
+Priority: optional
+Maintainer: novesce <120620395+novesce@users.noreply.github.com>
+Homepage: https://github.com/novesce/girlie-music
+Installed-Size: $(du -sk "$root/usr" | cut -f1)
+Depends: ca-certificates, dbus, ffmpeg, libmpv2, util-linux, libc6, libgcc-s1, libstdc++6,
+ libicu74 | libicu76 | libicu78, libssl3t64, libgssapi-krb5-2, zlib1g, libfontconfig1,
+ libgl1, libgtk-3-0t64, libice6, libsm6, libx11-6, libxcursor1, libxext6, libxfixes3,
+ libxi6, libxrandr2, libxrender1
+Recommends: firefox | firefox-esr, xwayland, xdg-desktop-portal
+Suggests: adb, pipewire-bin, pulseaudio-utils, fonts-noto-cjk
+Description: Independent Apple Music client for Linux
+ Browse Apple Music, stream live radio and play local music with a native
+ desktop interface. Apple Music streaming requires Firefox. Full songs
+ require an Apple Music subscription.
+CONTROL
+dpkg-deb --root-owner-group -Zxz -z4 --build "$root" "$out/girlie-music_${version}_amd64.deb"
