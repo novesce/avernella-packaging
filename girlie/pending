@@ -9,7 +9,7 @@ grep -Fxq "$base" <<< "$history" || { echo "Girlie main no longer contains $base
 
 # Reconcile the installed AUR version with the same first-parent history.
 # Refuse a rewrite or an ambiguous abbreviation instead of moving backwards.
-current=$("$(dirname "$0")/aur-needed" --current)
+current=${2:?Expected current AUR version}
 arch=$base
 if [[ $current != 0 ]]; then
     version=${current%-*}

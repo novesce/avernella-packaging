@@ -8,7 +8,8 @@ trap 'rm -rf -- "$tmp"' EXIT
 git clone -q --filter=blob:none --no-checkout --single-branch --branch main \
     https://github.com/novesce/girlie-music.git "$tmp/app"
 head=$(git -C "$tmp/app" rev-parse HEAD)
-sha=$(./pending "$tmp/app")
+current=$(./aur-needed --current)
+sha=$(./pending "$tmp/app" "$current")
 count=$(git -C "$tmp/app" rev-list --count "$sha")
 rel=$(sed -nE 's/^pkgrel=([0-9]+)$/\1/p' PKGBUILD.in)
 [[ $sha =~ ^[0-9a-f]{40}$ && $count =~ ^[1-9][0-9]*$ && $rel =~ ^[1-9][0-9]*$ ]]
@@ -36,4 +37,4 @@ jq -e --arg tag "$tag" --arg deb "$deb" '
     exit 1
 }
 echo 'build=false'
-./aur-needed "$version" "$rel"
+if dpkg --compare-versions "$current" lt "$version-$rel"; then echo 'arch=true'; fi

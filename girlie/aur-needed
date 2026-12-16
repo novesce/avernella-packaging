@@ -14,6 +14,21 @@ current=$(curl -fsS --retry 3 --get --data-urlencode "arg[]=$pkg" \
         else error("Unexpected AUR package or maintainer. Check AUR_MAINTAINER.")
         end')
 [[ $current == 0 || $current =~ ^0\.1\+git[1-9][0-9]*\.[0-9a-f]{7}-[1-9][0-9]*$ ]]
+if [[ $current != 0 ]]; then
+    # The RPC cache can trail a successful push for multiple workflow runs.
+    # Verify ownership above, then read the current recipe without executing
+    # or even checking out anything from the AUR repository.
+    snapshot=$(mktemp -d)
+    trap 'rm -rf -- "$snapshot"' EXIT
+    git clone --quiet --depth 1 --no-checkout --single-branch --branch master \
+        "https://aur.archlinux.org/$pkg.git" "$snapshot/aur"
+    git -C "$snapshot/aur" show HEAD:.SRCINFO > "$snapshot/info"
+    grep -Fxq "pkgbase = $pkg" "$snapshot/info"
+    ver=$(awk '$1 == "pkgver" && $2 == "=" {print $3}' "$snapshot/info")
+    release=$(awk '$1 == "pkgrel" && $2 == "=" {print $3}' "$snapshot/info")
+    [[ $ver =~ ^0\.1\+git[1-9][0-9]*\.[0-9a-f]{7}$ && $release =~ ^[1-9][0-9]*$ ]]
+    current="$ver-$release"
+fi
 if [[ $version == --current ]]; then
     echo "$current"
     exit 0

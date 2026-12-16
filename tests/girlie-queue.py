@@ -20,12 +20,17 @@ class GirlieQueue(unittest.TestCase):
         root = self.root = Path(tmp.name)
         self.app = root / "app"
         self.app.mkdir()
+        self.recipe = root / "recipe"
+        self.recipe.mkdir()
         self.env = dict(PATH=f"{root}:{os.environ['PATH']}", HOME=root, FIXTURE=root,
                         GH_TOKEN="fixture", GIT_ALLOW_PROTOCOL="file", GIT_CONFIG_NOSYSTEM="1",
-                        GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0=f"url.{self.app.as_uri()}.insteadOf",
+                        GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0=f"url.{self.app.as_uri()}.insteadOf",
+                        GIT_CONFIG_KEY_1=f"url.{self.recipe.as_uri()}.insteadOf",
+                        GIT_CONFIG_VALUE_1="https://aur.archlinux.org/girlie-music-bin.git",
                         GIT_CONFIG_VALUE_0=ORIGIN)
         shutil.copytree(ROOT / "girlie", root / "girlie")
         self.git("init", "-q", "-b", "main")
+        self.git("-C", self.recipe, "init", "-q", "-b", "master")
         self.base = self.commit("baseline")
         pending = root / "girlie/pending"
         pending.write_text(pending.read_text().replace(BASE, self.base))
@@ -64,8 +69,12 @@ fi
     def version(self, sha):
         return f"0.1+git{self.git('rev-list', '--count', sha)}.{sha[:7]}"
 
-    def aur(self, sha, owner="novesce"):
-        row = dict(Name="girlie-music-bin", Maintainer=owner, Version=self.version(sha) + "-1")
+    def aur(self, sha, owner="novesce", cached=None):
+        (self.recipe / ".SRCINFO").write_text(
+            f"pkgbase = girlie-music-bin\n\tpkgver = {self.version(sha)}\n\tpkgrel = 1\n")
+        self.git("-C", self.recipe, "add", ".SRCINFO")
+        self.git("-C", self.recipe, "commit", "-q", "--allow-empty", "-m", "publish")
+        row = dict(Name="girlie-music-bin", Maintainer=owner, Version=self.version(cached or sha) + "-1")
         (self.root / "aur").write_text(json.dumps(dict(type="multiinfo", resultcount=1, results=[row])))
 
     def released(self, *commits, incomplete=False):
@@ -124,6 +133,18 @@ fi
         result = subprocess.check_output([self.root / "girlie/aur-needed", self.version(first), "2"],
                                          env=self.env, text=True, stderr=subprocess.DEVNULL)
         self.assertEqual(result, "")
+
+    def test_delayed_rpc_does_not_republish(self):
+        first = self.commit("one")
+        second = self.commit("two")
+        self.released(first)
+        self.aur(first, cached=self.base)
+        self.assertEqual(self.plan()["sha"], second)
+        self.released(first, second)
+        self.aur(second, cached=first)
+        self.assertNotIn("arch", self.plan())
+        self.recipe.rename(self.root / "offline")
+        self.plan(fails=True)
 
     def test_fail_closed(self):
         self.released(self.base, incomplete=True)
