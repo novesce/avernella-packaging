@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc='Independent Apple Music client with live radio, music videos and local playback'
 arch=('x86_64')
 url='https://github.com/novesce/girlie-music'
-license=('GPL-3.0-only' 'MIT' 'OFL-1.1')
+license=('GPL-3.0-only' 'MIT' 'OFL-1.1' 'BSD-3-Clause')
 depends=('alsa-lib' 'ca-certificates' 'dbus' 'ffmpeg' 'gnupg' 'tar' 'xz' 'fontconfig' 'glib2' 'glibc'
          'gtk3' 'icu' 'krb5' 'libgcc' 'libglvnd' 'libice' 'libsm' 'libstdc++'
          'libx11' 'libxcursor' 'libxext' 'libxfixes' 'libxi' 'libxrandr'
@@ -15,7 +15,10 @@ optdepends=('firefox: use a system browser instead of installing the private run
             'pipewire: stereo spatial effects'
             'pipewire-pulse: route audio through spatial effects'
             'libpulse: control spatial effects with pactl'
-            'libsecret: remember Apple Music API tokens in the desktop keyring'
+            'pipewire-zeroconf: discover compatible AirPlay speakers'
+            'avahi: local AirPlay discovery'
+            'qrencode: display a phone remote invitation'
+            'libsecret: remember Apple Music and Last.fm connections'
             'noto-fonts-cjk: Chinese, Japanese and Korean text')
 provides=("girlie-music=$pkgver")
 conflicts=('girlie-music')

@@ -46,7 +46,7 @@ printf '%s\n' "$commit" > "$docs/source-commit"
 
 # Collect notices only for libraries in the published app, using the exact
 # NuGet package versions selected by the SDK (including its runtime pack).
-python3 - "$src/obj/project.assets.json" "$app/girlie-music.deps.json" > "$docs/third-party-notices" <<'PY'
+python3 - "$src/obj/project.assets.json" "$app/girlie-music.deps.json" "$(dirname "$0")" > "$docs/third-party-notices" <<'PY'
 import json
 from pathlib import Path
 import sys
@@ -61,9 +61,17 @@ for library, meta in libs.items():
     name = library.removeprefix("runtimepack.").lower()
     package = next(Path(root) / name for root in folders if (Path(root) / name).is_dir())
     spec = ElementTree.parse(next(package.glob("*.nuspec")))
-    if spec.findtext(".//{*}license") != "MIT":
+    license_id = spec.findtext(".//{*}license")
+    if name == "google.protobuf/3.32.0" and license_id == "BSD-3-Clause":
+        # Upstream LICENSE at the exact source revision in this NuGet package.
+        repo = spec.find(".//{*}repository")
+        if repo is None or repo.get("commit") != "4fbd1111a292d04746c732573025e3251de0bb9c":
+            raise SystemExit(f"Review the source revision for {library} before packaging")
+        notice = (Path(sys.argv[3]) / "google-protobuf.LICENSE").read_text(encoding="utf-8")
+        notices.setdefault(notice, []).append(library)
+    elif license_id != "MIT":
         raise SystemExit(f"Review the license for {library} before packaging")
-    print(library, "MIT", spec.findtext(".//{*}copyright"))
+    print(library, license_id, spec.findtext(".//{*}copyright"))
     for file in sorted(package.iterdir()):
         if file.name.lower() in {"license.txt", "third-party-notices.txt"}:
             notices.setdefault(file.read_text(encoding="utf-8-sig"), []).append(library)
@@ -85,7 +93,7 @@ Depends: ca-certificates, dbus, ffmpeg, libmpv2, util-linux, libc6, libgcc-s1, l
  libgl1, libgtk-3-0t64, libice6, libsm6, libx11-6, libxcursor1, libxext6, libxfixes3,
  libxi6, libxrandr2, libxrender1, libx11-xcb1, libasound2t64, gpg, tar, xz-utils
 Recommends: xwayland, xdg-desktop-portal
-Suggests: firefox | firefox-esr, libsecret-tools, pipewire-bin, pulseaudio-utils, fonts-noto-cjk
+Suggests: firefox | firefox-esr, libsecret-tools, pipewire-bin, pulseaudio-utils, libpipewire-0.3-modules, avahi-daemon, qrencode, fonts-noto-cjk
 Description: Independent Apple Music client for Linux
  Browse Apple Music, stream live radio and play local music with a native
  desktop interface. Use the optional private Firefox Nightly runtime or an
