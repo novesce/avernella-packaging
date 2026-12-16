@@ -1,4 +1,4 @@
-name: Package Girlie Music for Debian and the AUR
+name: Package Girlie Music for Ubuntu and the AUR
 
 on:
   schedule:
@@ -26,7 +26,7 @@ defaults:
 jobs:
   plan:
     if: github.repository == 'novesce/avernella-packaging' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       sha: ${{ steps.plan.outputs.sha }}
@@ -49,8 +49,10 @@ jobs:
   build:
     needs: plan
     if: needs.plan.outputs.build == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      ubuntu: ${{ steps.platform.outputs.ubuntu }}
     env:
       SHA: ${{ needs.plan.outputs.sha }}
       VERSION: ${{ needs.plan.outputs.version }}
@@ -60,6 +62,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Record the Ubuntu build image
+        id: platform
+        run: |
+          source /etc/os-release
+          [[ "$ID" == ubuntu && "$VERSION_ID" =~ ^[0-9]{2}\.[0-9]{2}$ ]]
+          echo "ubuntu=$VERSION_ID" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.x'
@@ -69,6 +77,8 @@ jobs:
           package-manager-cache: false
       - name: Fetch the selected revision and archive its source
         run: |
+          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
+          dotnet --version
           git clone -q --single-branch --branch main https://github.com/novesce/girlie-music.git upstream
           git -C upstream merge-base --is-ancestor "$SHA" origin/main
           git -C upstream checkout -q --detach "$SHA"
@@ -102,7 +112,7 @@ jobs:
 
   release:
     needs: [plan, build]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
@@ -114,19 +124,21 @@ jobs:
       - name: Publish a new version without moving Avernella's latest release
         working-directory: release
         env:
+          UBUNTU: ${{ needs.build.outputs.ubuntu }}
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.plan.outputs.sha }}
           TAG: ${{ needs.plan.outputs.tag }}
           VERSION: ${{ needs.plan.outputs.version }}
           DEB: ${{ needs.plan.outputs.deb }}
         run: |
+          [[ "$UBUNTU" =~ ^[0-9]{2}\.[0-9]{2}$ ]]
           for file in "$DEB" girlie-music-source.tar.gz; do
             [[ -f "$file" && ! -L "$file" && -s "$file" ]]
           done
           sha256sum "$DEB" girlie-music-source.tar.gz > SHA256SUMS
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "Girlie Music $VERSION" \
-            --notes "Linux amd64 with .NET 10 included. Built on Ubuntu 24.04 from https://github.com/novesce/girlie-music/commit/$SHA. On Arch Linux and CachyOS install girlie-music-bin from the AUR." \
+            --notes "Linux amd64 with .NET 10 included. Built and tested on Ubuntu $UBUNTU (ubuntu-latest) from https://github.com/novesce/girlie-music/commit/$SHA. On Arch Linux and CachyOS install girlie-music-bin from the AUR." \
             "$DEB" girlie-music-source.tar.gz SHA256SUMS
 
   arch:
@@ -134,7 +146,7 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       (needs.release.result == 'success' || needs.plan.outputs.arch == 'true')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
       SHA: ${{ needs.plan.outputs.sha }}
@@ -173,7 +185,7 @@ jobs:
     needs: [plan, arch]
     if: >-
       !cancelled() && needs.arch.result == 'success' && needs.arch.outputs.digest != ''
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

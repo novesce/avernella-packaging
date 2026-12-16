@@ -123,7 +123,7 @@ To run a check immediately, use
 `gh workflow run girlie-music.yml -R novesce/avernella-packaging --ref main`.
 
 CI tests the player, builds a self-contained x86-64 package, installs it on
-Ubuntu and checks the window and media controls on a private display. A
+GitHub’s `ubuntu-latest` runner and checks the window and media controls on a private display. A
 release tagged `girlie-music-<full source commit>` contains the Debian package,
 source archive and SHA256SUMS. Avernella keeps its own latest release.
 The Arch job checks the Debian asset against both GitHub's digest and
