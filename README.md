@@ -112,7 +112,8 @@ on Arch Linux or CachyOS with `yay -S girlie-music-bin`. On Debian 13 or
 Ubuntu 24.04 (amd64), download the newest
 [Girlie Music Debian package](https://github.com/novesce/avernella-packaging/releases?q=girlie-music)
 and run `sudo apt install ./girlie-music_*_amd64.deb`. The .NET 10 runtime
-is included. Use native Firefox for Apple Music playback. See the
+is included. Use **Preferences → Private Gecko** to install a verified copy
+of Firefox Nightly for Girlie, or use a native Firefox installation. See the
 [client README](https://github.com/novesce/girlie-music#binary-packages)
 for sign-in, optional features and per-user installs.
 

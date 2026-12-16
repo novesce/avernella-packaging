@@ -6,11 +6,12 @@ pkgdesc='Independent Apple Music client with live radio, music videos and local 
 arch=('x86_64')
 url='https://github.com/novesce/girlie-music'
 license=('GPL-3.0-only' 'MIT' 'OFL-1.1')
-depends=('ca-certificates' 'dbus' 'ffmpeg' 'firefox' 'fontconfig' 'glib2' 'glibc'
+depends=('alsa-lib' 'ca-certificates' 'dbus' 'ffmpeg' 'gnupg' 'tar' 'xz' 'fontconfig' 'glib2' 'glibc'
          'gtk3' 'icu' 'krb5' 'libgcc' 'libglvnd' 'libice' 'libsm' 'libstdc++'
          'libx11' 'libxcursor' 'libxext' 'libxfixes' 'libxi' 'libxrandr'
          'libxrender' 'mpv' 'openssl' 'util-linux' 'zlib')
-optdepends=('xorg-xwayland: run on a Wayland desktop'
+optdepends=('firefox: use a system browser instead of installing the private runtime'
+            'xorg-xwayland: run on a Wayland desktop'
             'pipewire: stereo spatial effects'
             'pipewire-pulse: route audio through spatial effects'
             'libpulse: control spatial effects with pactl'

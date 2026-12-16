@@ -34,7 +34,7 @@ grep -Fxq 'Icon=girlie-music' "$desktop"
    -s /usr/share/icons/hicolor/256x256/apps/girlie-music.png ]]
 app=/usr/lib/girlie-music
 [[ -x /usr/bin/girlie-music && -x "$app/girlie-music" && -s "$app/libcoreclr.so" &&
-   -s /usr/lib/libmpv.so.2 && -x /usr/bin/firefox ]]
+   -s /usr/lib/libmpv.so.2 && -x /usr/bin/gpg && -x /usr/bin/tar && -x /usr/bin/xz ]]
 for elf in "$app/girlie-music" "$app/createdump" "$app"/*.so; do
     runuser -u builder -- /usr/lib/ld-linux-x86-64.so.2 --list "$elf" > /dev/null
 done
