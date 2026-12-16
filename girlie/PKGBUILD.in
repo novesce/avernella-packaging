@@ -19,7 +19,7 @@ optdepends=('xorg-xwayland: run on a Wayland desktop'
             'noto-fonts-cjk: Chinese, Japanese and Korean text')
 provides=("girlie-music=$pkgver")
 conflicts=('girlie-music')
-options=('!strip' '!debug')
+options=('!strip' '!debug' 'docs')
 _deb="girlie-music_${pkgver}_amd64.deb"
 source=("https://github.com/novesce/avernella-packaging/releases/download/girlie-music-@SHA@/$_deb")
 sha256sums=('@SUM@')

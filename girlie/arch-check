@@ -20,7 +20,9 @@ packages=(girlie-music-bin-*.pkg.tar.zst)
 [[ ${#packages[@]} == 1 && -f "${packages[0]}" ]]
 pacman -U --noconfirm "${packages[0]}"
 pacman -Qk girlie-music-bin
-commit=$(cat /usr/share/doc/girlie-music/source-commit)
+# The minimal Arch image can exclude /usr/share/doc at install time.
+# Verify provenance in the pacman archive even on those systems.
+commit=$(bsdtar -xOf "${packages[0]}" usr/share/doc/girlie-music/source-commit)
 [[ $commit =~ ^[0-9a-f]{40}$ && ${commit:0:7} == "${version##*.}" ]]
 grep -Fq "/releases/download/girlie-music-$commit/$deb" .SRCINFO
 
