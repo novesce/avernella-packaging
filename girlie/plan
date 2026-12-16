@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Select only the current main revision. Never treat an unreachable API as
+# Select the oldest pending main revision. Never treat an unreachable API as
 # permission to replace an existing release or claim an existing package.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -7,14 +7,17 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 git clone -q --filter=blob:none --no-checkout --single-branch --branch main \
     https://github.com/novesce/girlie-music.git "$tmp/app"
-sha=$(git -C "$tmp/app" rev-parse HEAD)
-count=$(git -C "$tmp/app" rev-list --count HEAD)
+head=$(git -C "$tmp/app" rev-parse HEAD)
+sha=$(./pending "$tmp/app")
+count=$(git -C "$tmp/app" rev-list --count "$sha")
 rel=$(sed -nE 's/^pkgrel=([0-9]+)$/\1/p' PKGBUILD.in)
 [[ $sha =~ ^[0-9a-f]{40}$ && $count =~ ^[1-9][0-9]*$ && $rel =~ ^[1-9][0-9]*$ ]]
 version="0.1+git$count.${sha:0:7}"
 tag="girlie-music-$sha"
 deb="girlie-music_${version}_amd64.deb"
 printf 'sha=%s\nversion=%s\ntag=%s\ndeb=%s\n' "$sha" "$version" "$tag" "$deb"
+
+if [[ "$sha" != "$head" ]]; then echo 'more=true'; fi
 
 status=$(curl -sS --retry 3 -o "$tmp/release" -w '%{http_code}' \
     -H "Authorization: Bearer ${GH_TOKEN:?}" \

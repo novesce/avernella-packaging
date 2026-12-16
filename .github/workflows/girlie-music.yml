@@ -2,7 +2,7 @@ name: Package Girlie Music for Ubuntu and the AUR
 
 on:
   schedule:
-    - cron: '9,29,49 * * * *'
+    - cron: '4-59/5 * * * *'
   push:
     branches: [main]
     paths:
@@ -11,6 +11,11 @@ on:
       - 'aur/known_hosts'
       - 'scripts/publish-aur'
   workflow_dispatch:
+    inputs:
+      followups:
+        description: 'Maximum additional queued revisions to process (0–5)'
+        type: number
+        default: 5
 
 concurrency:
   group: girlie-music-packages
@@ -35,11 +40,12 @@ jobs:
       deb: ${{ steps.plan.outputs.deb }}
       build: ${{ steps.plan.outputs.build }}
       arch: ${{ steps.plan.outputs.arch }}
+      more: ${{ steps.plan.outputs.more }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Check the latest Girlie Music revision
+      - name: Check the oldest pending Girlie Music revision
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,7 +86,7 @@ jobs:
           dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
           dotnet --version
           git clone -q --single-branch --branch main https://github.com/novesce/girlie-music.git upstream
-          git -C upstream merge-base --is-ancestor "$SHA" origin/main
+          git -C upstream rev-list --first-parent origin/main | grep -Fx "$SHA"
           git -C upstream checkout -q --detach "$SHA"
           mkdir -p out/source out/release
           git -C upstream archive --prefix=girlie-music/ "$SHA" | tar -xf - -C out/source
@@ -191,7 +197,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Recreate the tested recipe and check that the release is still current
+      - name: Recreate the tested recipe and confirm the revision still belongs to main
         id: prepare
         env:
           SHA: ${{ needs.plan.outputs.sha }}
@@ -211,11 +217,37 @@ jobs:
           grep -Fxq 'pkgbase = girlie-music-bin' recipe/.SRCINFO
           grep -Fq "sha256sums = $DIGEST" recipe/.SRCINFO
           [[ "$(girlie/digest "$TAG" "$DEB")" == "$DIGEST" ]]
-          latest=$(git ls-remote --exit-code https://github.com/novesce/girlie-music.git refs/heads/main)
-          [[ "${latest%%$'\t'*}" == "$SHA" ]] || { echo 'Newer revision pending.'; exit 0; }
+          git clone -q --filter=blob:none --no-checkout --single-branch --branch main \
+            https://github.com/novesce/girlie-music.git "$RUNNER_TEMP/girlie-history"
+          git -C "$RUNNER_TEMP/girlie-history" rev-list --first-parent HEAD | grep -Fx "$SHA"
           girlie/aur-needed "$VERSION" "$(awk '$1 == "pkgrel" {print $3}' recipe/.SRCINFO)" >> "$GITHUB_OUTPUT"
       - name: Push PKGBUILD and .SRCINFO to the AUR
         if: steps.prepare.outputs.arch == 'true'
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: scripts/publish-aur recipe girlie-music-bin
+
+  # No checkout, upstream input, release assets or AUR key here. Each
+  # continuation runs the trusted main workflow and discovers work afresh.
+  continue-queue:
+    needs: [plan, aur]
+    if: >-
+      !cancelled() && github.repository == 'novesce/avernella-packaging' &&
+      github.ref == 'refs/heads/main' && needs.plan.outputs.more == 'true' &&
+      needs.aur.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Schedule another ordered package if the batch has capacity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIMIT: ${{ inputs.followups }}
+        run: |
+          remaining=${LIMIT:-5}
+          [[ "$remaining" =~ ^[0-5]$ ]]
+          if ((remaining > 0)); then
+            gh api --method POST repos/novesce/avernella-packaging/actions/workflows/girlie-music.yml/dispatches \
+              -f ref=main -f "inputs[followups]=$((remaining - 1))"
+          fi

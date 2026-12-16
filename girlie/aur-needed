@@ -2,7 +2,6 @@
 # Output a workflow flag only if this version still needs publishing.
 set -euo pipefail
 version=${1:?Expected Girlie Music version}
-rel=${2:?Expected package release}
 pkg=girlie-music-bin
 current=$(curl -fsS --retry 3 --get --data-urlencode "arg[]=$pkg" \
     https://aur.archlinux.org/rpc/v5/info |
@@ -15,6 +14,11 @@ current=$(curl -fsS --retry 3 --get --data-urlencode "arg[]=$pkg" \
         else error("Unexpected AUR package or maintainer. Check AUR_MAINTAINER.")
         end')
 [[ $current == 0 || $current =~ ^0\.1\+git[1-9][0-9]*\.[0-9a-f]{7}-[1-9][0-9]*$ ]]
+if [[ $version == --current ]]; then
+    echo "$current"
+    exit 0
+fi
+rel=${2:?Expected package release}
 if dpkg --compare-versions "$current" lt "$version-$rel"; then
     echo 'arch=true'
 else

@@ -116,10 +116,12 @@ is included. Use native Firefox for Apple Music playback. See the
 [client README](https://github.com/novesce/girlie-music#binary-packages)
 for sign-in, optional features and per-user installs.
 
-The [Girlie workflow](.github/workflows/girlie-music.yml) checks the tip of
-`novesce/girlie-music:main` every 20 minutes. GitHub can delay scheduled jobs.
-Multiple pushes between checks produce one build of the latest revision.
-To run a check immediately, use
+The [Girlie workflow](.github/workflows/girlie-music.yml) checks
+`novesce/girlie-music:main` every five minutes. GitHub can delay scheduled
+jobs. Starting after [the initial package](https://github.com/novesce/girlie-music/commit/9ea89656a37562d2c731d29de6c007af50bed020),
+each first-parent commit gets its own release. Multiple commits in one
+push are processed oldest first. A merge produces one package for the merge
+commit. To run a check immediately, use
 `gh workflow run girlie-music.yml -R novesce/avernella-packaging --ref main`.
 
 CI tests the player, builds a self-contained x86-64 package, installs it on
@@ -132,7 +134,16 @@ container. A separate job uses the shared AUR maintainer key only to publish
 the recipe from the checked-in template. The account must match
 `AUR_MAINTAINER` (default `novesce`).
 
-Rerunning the workflow reuses the existing release and retries any missing
-AUR update. For an Arch packaging fix alone, increment `pkgrel` in
+Each run selects one revision from Git history, GitHub releases and the
+AUR version. If more work is pending, a separate job can dispatch the same
+workflow up to five more times per batch. Only this job has Actions write
+permission. It runs without a checkout or publishing keys. Scheduled checks
+pick up any remaining work, including after a cancelled run. An existing
+release is reused when retrying an AUR update. The publisher refuses
+downgrades. An incomplete published release, changed maintainer or unexpected
+history stops the queue for review.
+
+To test the queue offline with Git, Python 3, jq and dpkg, run
+`python3 tests/girlie-queue.py`. For an Arch packaging fix alone, increment `pkgrel` in
 [the recipe](girlie/PKGBUILD.in). A Debian payload change needs a new
 Girlie Music source revision. Published Debian files are never overwritten.
