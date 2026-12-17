@@ -2,15 +2,18 @@
 # Advance by one release per run. The first-parent chain and the two public
 # destinations are the durable queue, so cancelled jobs need no checkpoint.
 set -euo pipefail
-app=${1:?Expected a checkout of Girlie Music main}
-base=9ea89656a37562d2c731d29de6c007af50bed020
-history=$(git -C "$app" rev-list --first-parent --reverse HEAD)
-grep -Fxq "$base" <<< "$history" || { echo "Girlie main no longer contains $base." >&2; exit 1; }
+app=${1:?Expected a checkout of Pear Music main}
+# This repository preserves the predecessor's history. Begin with the
+# first Pear desktop entry, including the introducing commit itself.
+first=$(git -C "$app" log --first-parent --reverse --no-renames --diff-filter=A \
+    --format=%H HEAD -- desktop/pear-music.desktop | sed -n '1p')
+[[ $first =~ ^[0-9a-f]{40}$ ]] || { echo "Missing Pear Music desktop entry in main." >&2; exit 1; }
+history=$(git -C "$app" rev-list --first-parent --reverse HEAD | awk -v first="$first" '$0 == first {ready=1} ready')
 
 # Reconcile the installed AUR version with the same first-parent history.
 # Refuse a rewrite or an ambiguous abbreviation instead of moving backwards.
 current=${2:?Expected current AUR version}
-arch=$base
+arch=
 if [[ $current != 0 ]]; then
     version=${current%-*}
     arch=$(git -C "$app" rev-parse --verify "${version##*.}^{commit}")
@@ -22,25 +25,24 @@ fi
 # selected tag gets a second, exact asset check in plan before any build.
 # shellcheck disable=SC2016 # $sha and $files are jq variables.
 published=$(gh api --paginate 'repos/novesce/avernella-packaging/releases?per_page=100' --jq '
-    .[] | select(.draft == false and (.tag_name | test("^girlie-music-[0-9a-f]{40}$"))) |
-    .tag_name[13:] as $sha |
+    .[] | select(.draft == false and (.tag_name | test("^pear-music-[0-9a-f]{40}$"))) |
+    (.tag_name | ltrimstr("pear-music-")) as $sha |
     [.assets[] | select(.state == "uploaded" and .size > 0) | .name] as $files |
-    select(($files | index("SHA256SUMS")) and ($files | index("girlie-music-source.tar.gz")) and
-        any($files[]; test("^girlie-music_0[.]1[+]git[1-9][0-9]*[.]" + $sha[:7] + "_amd64[.]deb$"))) |
+    select(($files | index("SHA256SUMS")) and ($files | index("pear-music-source.tar.gz")) and
+        any($files[]; test("^pear-music_0[.]1[+]git[1-9][0-9]*[.]" + $sha[:7] + "_amd64[.]deb$"))) |
     $sha')
 declare -A released=()
 while read -r sha; do
     if [[ $sha =~ ^[0-9a-f]{40}$ ]]; then released[$sha]=1; fi
 done <<< "$published"
 
-after_base=false
 after_aur=false
+if [[ -z $arch ]]; then after_aur=true; fi
 while read -r sha; do
-    if [[ $after_base == true && ( $after_aur == true || ! -v released[$sha] ) ]]; then
+    if [[ $after_aur == true || ! -v released[$sha] ]]; then
         echo "$sha"
         exit 0
     fi
-    if [[ $sha == "$base" ]]; then after_base=true; fi
     if [[ $sha == "$arch" ]]; then after_aur=true; fi
 done <<< "$history"
 # A recipe-only pkgrel bump should still check the latest package.

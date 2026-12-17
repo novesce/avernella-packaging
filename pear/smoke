@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run under a private dbus-run-session and xvfb-run. Downloads skips Apple startup.
 set -euo pipefail
-tmp=$(mktemp -d /tmp/girlie-smoke.XXXXXXXX)
+tmp=$(mktemp -d /tmp/pear-smoke.XXXXXXXX)
 app=
 cleanup() {
     if [[ -n "$app" ]]; then kill -KILL "$app" 2>/dev/null || true; fi
@@ -12,13 +12,13 @@ export HOME="$tmp" TMPDIR="$tmp" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$t
 export XDG_CACHE_HOME="$tmp/cache" XDG_RUNTIME_DIR="$tmp/runtime" LIBGL_ALWAYS_SOFTWARE=1
 mkdir -m700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 cd "$tmp"
-/usr/bin/girlie-music --downloads &
+/usr/bin/pear-music --downloads &
 app=$!
-name=org.mpris.MediaPlayer2.girlie_music
+name=org.mpris.MediaPlayer2.pear_music
 gdbus wait --session --timeout 20 "$name"
-timeout 8s xdotool search --sync --onlyvisible --name '^Girlie Music$'
+timeout 8s xdotool search --sync --onlyvisible --name '^Pear Music$'
 call=(gdbus call --session --dest "$name" --object-path /org/mpris/MediaPlayer2 --timeout 3 --method)
-"${call[@]}" org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 Identity | grep -F 'Girlie Music'
+"${call[@]}" org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 Identity | grep -F 'Pear Music'
 "${call[@]}" org.mpris.MediaPlayer2.Quit
 timeout 12s tail --pid="$app" -f /dev/null
 wait "$app"

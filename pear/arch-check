@@ -11,35 +11,33 @@ install -m644 "$out/PKGBUILD" .
 runuser -u builder -- makepkg --printsrcinfo > .SRCINFO
 version=$(awk '$1 == "pkgver" { print $3 }' .SRCINFO)
 [[ $version =~ ^0\.1\+git[1-9][0-9]*\.[a-f0-9]{7}$ ]]
-deb="girlie-music_${version}_amd64.deb"
+deb="pear-music_${version}_amd64.deb"
 install -m644 "$out/$deb" .
 mapfile -t deps < <(awk '$1 == "depends" { print $3 }' .SRCINFO)
 pacman -S --needed --noconfirm -- "${deps[@]}"
 runuser -u builder -- makepkg --cleanbuild --noconfirm --nocolor
-packages=(girlie-music-bin-*.pkg.tar.zst)
+packages=(pear-music-bin-*.pkg.tar.zst)
 [[ ${#packages[@]} == 1 && -f "${packages[0]}" ]]
 pacman -U --noconfirm "${packages[0]}"
-pacman -Qk girlie-music-bin
+pacman -Qk pear-music-bin
 # The minimal Arch image can exclude /usr/share/doc at install time.
 # Verify provenance in the pacman archive even on those systems.
-commit=$(bsdtar -xOf "${packages[0]}" usr/share/doc/girlie-music/source-commit)
+commit=$(bsdtar -xOf "${packages[0]}" usr/share/doc/pear-music/source-commit)
 [[ $commit =~ ^[0-9a-f]{40}$ && ${commit:0:7} == "${version##*.}" ]]
-grep -Fq "/releases/download/girlie-music-$commit/$deb" .SRCINFO
+grep -Fq "/releases/download/pear-music-$commit/$deb" .SRCINFO
 
-desktop=/usr/share/applications/girlie-music.desktop
+desktop=/usr/share/applications/pear-music.desktop
 desktop-file-validate "$desktop"
-grep -Fxq 'Exec=girlie-music' "$desktop"
-grep -Fxq 'Icon=girlie-music' "$desktop"
-[[ -s /usr/share/icons/hicolor/scalable/apps/girlie-music.svg &&
-   -s /usr/share/icons/hicolor/256x256/apps/girlie-music.png ]]
-app=/usr/lib/girlie-music
-[[ -x /usr/bin/girlie-music && -x "$app/girlie-music" && -s "$app/libcoreclr.so" &&
+grep -Fxq 'Exec=pear-music' "$desktop"
+grep -Fxq 'Icon=pear-music' "$desktop"
+[[ -s /usr/share/icons/hicolor/scalable/apps/pear-music.svg &&
+   -s /usr/share/icons/hicolor/256x256/apps/pear-music.png ]]
+app=/usr/lib/pear-music
+[[ -x /usr/bin/pear-music && -x "$app/pear-music" && -s "$app/libcoreclr.so" &&
    -s /usr/lib/libmpv.so.2 && -x /usr/bin/gpg && -x /usr/bin/tar && -x /usr/bin/xz ]]
-if [[ -e $app/girlie-atmos ]]; then
-    [[ -x $app/girlie-atmos && -s /usr/share/licenses/girlie-music-bin/mit-kemar-copyright ]]
-    runuser -u builder -- /usr/lib/ld-linux-x86-64.so.2 --list "$app/girlie-atmos" > /dev/null
-fi
-for elf in "$app/girlie-music" "$app/createdump" "$app"/*.so; do
+[[ -x $app/pear-atmos && -s /usr/share/licenses/pear-music-bin/mit-kemar-copyright &&
+   -s /usr/share/licenses/pear-music-bin/liquid-glass-copyright ]]
+for elf in "$app/pear-music" "$app/pear-atmos" "$app/createdump" "$app"/*.so; do
     runuser -u builder -- /usr/lib/ld-linux-x86-64.so.2 --list "$elf" > /dev/null
 done
 # Minimal container images have no machine ID until first boot.

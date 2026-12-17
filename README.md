@@ -105,29 +105,30 @@ To check for releases immediately, run `gh workflow run liney-aur.yml -R novesce
 
 The workflow checks that the AUR package belongs to `novesce`. After an AUR account rename, set the packaging repository’s Actions variable `AUR_MAINTAINER` to the new username.
 
-## Girlie Music
+## Pear Music
 
-Install [girlie-music-bin](https://aur.archlinux.org/packages/girlie-music-bin)
-on Arch Linux or CachyOS with `yay -S girlie-music-bin`. On Debian 13 or
+Install [pear-music-bin](https://aur.archlinux.org/packages/pear-music-bin)
+on Arch Linux or CachyOS with `yay -S pear-music-bin`. On Debian 13 or
 Ubuntu 24.04 (amd64), download the newest
-[Girlie Music Debian package](https://github.com/novesce/avernella-packaging/releases?q=girlie-music)
-and run `sudo apt install ./girlie-music_*_amd64.deb`. The .NET 10 runtime
+[Pear Music Debian package](https://github.com/novesce/avernella-packaging/releases?q=pear-music)
+and run `sudo apt install ./pear-music_*_amd64.deb`. The .NET 10 runtime
 is included. Use **Preferences → Private Gecko** to install a verified copy
-of Firefox Nightly for Girlie, or use a native Firefox installation. See the
-[client README](https://github.com/novesce/girlie-music#binary-packages)
+of Firefox Nightly for Pear, or use a native Firefox installation. See the
+[client README](https://github.com/novesce/pear-music#binary-packages)
 for sign-in, optional features and per-user installs.
 
-The [Girlie workflow](.github/workflows/girlie-music.yml) checks
-`novesce/girlie-music:main` every five minutes. GitHub can delay scheduled
-jobs. Starting after [the initial package](https://github.com/novesce/girlie-music/commit/9ea89656a37562d2c731d29de6c007af50bed020),
-each first-parent commit gets its own release. Multiple commits in one
+The [Pear workflow](.github/workflows/pear-music.yml) checks
+`novesce/pear-music:main` every five minutes. GitHub can delay scheduled
+jobs. Each first-parent commit gets its own release beginning with the
+one that introduced `desktop/pear-music.desktop`. This keeps the earlier
+Girlie Music releases separate. Multiple commits in one
 push are processed oldest first. A merge produces one package for the merge
 commit. To run a check immediately, use
-`gh workflow run girlie-music.yml -R novesce/avernella-packaging --ref main`.
+`gh workflow run pear-music.yml -R novesce/avernella-packaging --ref main`.
 
 CI tests the player, builds a self-contained x86-64 package, installs it on
 GitHub’s `ubuntu-latest` runner and checks the window and media controls on a private display. A
-release tagged `girlie-music-<full source commit>` contains the Debian package,
+release tagged `pear-music-<full source commit>` contains the Debian package,
 source archive and SHA256SUMS. Avernella keeps its own latest release.
 The Arch job checks the Debian asset against both GitHub's digest and
 SHA256SUMS, then builds, installs and launches the Arch package in a clean
@@ -147,6 +148,6 @@ downgrades. An incomplete published release, changed maintainer or unexpected
 history stops the queue for review.
 
 To test the queue offline with Git, Python 3, jq and dpkg, run
-`python3 tests/girlie-queue.py`. For an Arch packaging fix alone, increment `pkgrel` in
-[the recipe](girlie/PKGBUILD.in). A Debian payload change needs a new
-Girlie Music source revision. Published Debian files are never overwritten.
+`python3 tests/pear-queue.py`. For an Arch packaging fix alone, increment `pkgrel` in
+[the recipe](pear/PKGBUILD.in). A Debian payload change needs a new
+Pear Music source revision. Published Debian files are never overwritten.

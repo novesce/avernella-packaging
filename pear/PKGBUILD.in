@@ -1,10 +1,10 @@
 # Maintainer: novesce <120620395+novesce@users.noreply.github.com>
-pkgname=girlie-music-bin
+pkgname=pear-music-bin
 pkgver=@VERSION@
 pkgrel=1
 pkgdesc='Independent Apple Music client with live radio, music videos and local playback'
 arch=('x86_64')
-url='https://github.com/novesce/girlie-music'
+url='https://github.com/novesce/pear-music'
 license=('GPL-3.0-only' 'MIT' 'OFL-1.1' 'BSD-3-Clause')
 depends=('alsa-lib' 'ca-certificates' 'dbus' 'ffmpeg' 'gnupg' 'tar' 'xz' 'fontconfig' 'glib2' 'glibc'
          'gtk3' 'icu' 'krb5' 'libgcc' 'libglvnd' 'libice' 'libsm' 'libstdc++'
@@ -22,11 +22,11 @@ optdepends=('firefox: use a system browser instead of installing the private run
             'qrencode: display a phone remote invitation'
             'libsecret: remember Apple Music and Last.fm connections'
             'noto-fonts-cjk: Chinese, Japanese and Korean text')
-provides=("girlie-music=$pkgver")
-conflicts=('girlie-music')
+provides=("pear-music=$pkgver")
+conflicts=('pear-music')
 options=('!strip' '!debug' 'docs')
-_deb="girlie-music_${pkgver}_amd64.deb"
-source=("https://github.com/novesce/avernella-packaging/releases/download/girlie-music-@SHA@/$_deb")
+_deb="pear-music_${pkgver}_amd64.deb"
+source=("https://github.com/novesce/avernella-packaging/releases/download/pear-music-@SHA@/$_deb")
 sha256sums=('@SUM@')
 noextract=("$_deb")
 
@@ -34,13 +34,11 @@ package() {
     set -o pipefail
     bsdtar -xOf "$srcdir/$_deb" data.tar.xz |
         bsdtar --no-same-owner --no-acls --no-xattrs --no-fflags -xf - -C "$pkgdir" \
-            ./usr/bin/girlie-music ./usr/lib/girlie-music ./usr/share/doc/girlie-music \
-            ./usr/share/applications/girlie-music.desktop ./usr/share/icons/hicolor
-    if [[ -f $pkgdir/usr/lib/girlie-music/girlie-atmos ]]; then
-        [[ -x $pkgdir/usr/lib/girlie-music/girlie-atmos ]] || return 1
-        install -Dm644 "$pkgdir/usr/share/doc/girlie-music/mit-kemar-copyright" \
-            "$pkgdir/usr/share/licenses/$pkgname/mit-kemar-copyright"
-    fi
+            ./usr/bin/pear-music ./usr/lib/pear-music ./usr/share/doc/pear-music \
+            ./usr/share/applications/pear-music.desktop ./usr/share/icons/hicolor
+    [[ -x $pkgdir/usr/lib/pear-music/pear-atmos ]] || return 1
+    local docs="$pkgdir/usr/share/doc/pear-music"
     install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" \
-        "$pkgdir/usr/share/doc/girlie-music/"{copyright,google-sans-copyright,kapple-copyright,third-party-notices}
+        "$docs"/{copyright,google-sans-copyright,kapple-copyright,third-party-notices} \
+        "$docs"/{mit-kemar-copyright,decoder-notices,liquid-glass-copyright,sharpcaster-copyright}
 }

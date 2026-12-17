@@ -9,11 +9,10 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-ORIGIN = "https://github.com/novesce/girlie-music.git"
-BASE = "9ea89656a37562d2c731d29de6c007af50bed020"
+ORIGIN = "https://github.com/novesce/pear-music.git"
 
 
-class GirlieQueue(unittest.TestCase):
+class PearQueue(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -26,14 +25,18 @@ class GirlieQueue(unittest.TestCase):
                         GH_TOKEN="fixture", GIT_ALLOW_PROTOCOL="file", GIT_CONFIG_NOSYSTEM="1",
                         GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0=f"url.{self.app.as_uri()}.insteadOf",
                         GIT_CONFIG_KEY_1=f"url.{self.recipe.as_uri()}.insteadOf",
-                        GIT_CONFIG_VALUE_1="https://aur.archlinux.org/girlie-music-bin.git",
+                        GIT_CONFIG_VALUE_1="https://aur.archlinux.org/pear-music-bin.git",
                         GIT_CONFIG_VALUE_0=ORIGIN)
-        shutil.copytree(ROOT / "girlie", root / "girlie")
+        shutil.copytree(ROOT / "pear", root / "pear")
         self.git("init", "-q", "-b", "main")
         self.git("-C", self.recipe, "init", "-q", "-b", "master")
-        self.base = self.commit("baseline")
-        pending = root / "girlie/pending"
-        pending.write_text(pending.read_text().replace(BASE, self.base))
+        desktop = self.app / "desktop"
+        desktop.mkdir()
+        (desktop / "girlie-music.desktop").write_text("Name=Girlie Music\n")
+        self.git("add", "desktop")
+        self.previous = self.commit("old package")
+        self.git("mv", "desktop/girlie-music.desktop", "desktop/pear-music.desktop")
+        self.base = self.commit("first Pear release")
         # Run the same jq filter used by gh, with local synthetic responses.
         self.stub("gh", 'exec jq -r "${!#}" "$FIXTURE/releases"')
         self.stub("curl", """
@@ -71,30 +74,45 @@ fi
 
     def aur(self, sha, owner="novesce", cached=None):
         (self.recipe / ".SRCINFO").write_text(
-            f"pkgbase = girlie-music-bin\n\tpkgver = {self.version(sha)}\n\tpkgrel = 1\n")
+            f"pkgbase = pear-music-bin\n\tpkgver = {self.version(sha)}\n\tpkgrel = 1\n")
         self.git("-C", self.recipe, "add", ".SRCINFO")
         self.git("-C", self.recipe, "commit", "-q", "--allow-empty", "-m", "publish")
-        row = dict(Name="girlie-music-bin", Maintainer=owner, Version=self.version(cached or sha) + "-1")
+        row = dict(Name="pear-music-bin", Maintainer=owner, Version=self.version(cached or sha) + "-1")
         (self.root / "aur").write_text(json.dumps(dict(type="multiinfo", resultcount=1, results=[row])))
 
     def released(self, *commits, incomplete=False):
         rows = []
         for sha in commits:
-            files = ["girlie-music-source.tar.gz", f"girlie-music_{self.version(sha)}_amd64.deb"]
+            files = ["pear-music-source.tar.gz", f"pear-music_{self.version(sha)}_amd64.deb"]
             if not incomplete:
                 files.append("SHA256SUMS")
-            rows.append(dict(tag_name=f"girlie-music-{sha}", draft=False,
+            rows.append(dict(tag_name=f"pear-music-{sha}", draft=False,
                              assets=[dict(name=f, size=10, state="uploaded") for f in files]))
         (self.root / "releases").write_text(json.dumps(rows))
 
     def plan(self, fails=False):
-        run = subprocess.run([self.root / "girlie/plan"], capture_output=True, env=self.env, text=True)
+        run = subprocess.run([self.root / "pear/plan"], capture_output=True, env=self.env, text=True)
         if fails:
             self.assertNotEqual(run.returncode, 0)
             self.assertNotIn("build=true", run.stdout)
             return
         self.assertEqual(run.returncode, 0, run.stderr)
         return dict(line.split("=", 1) for line in run.stdout.splitlines())
+
+    def test_first_publication(self):
+        (self.root / "aur").write_text(json.dumps(dict(type="multiinfo", resultcount=0, results=[])))
+        self.released()
+        self.commit("second Pear release")
+        initial = self.plan()
+        self.assertEqual(initial["sha"], self.base)
+        self.assertEqual(initial["build"], "true")
+        self.assertEqual(initial["tag"], f"pear-music-{self.base}")
+        self.assertEqual(initial["deb"], f"pear-music_{self.version(self.base)}_amd64.deb")
+        self.released(self.base)
+        retry = self.plan()
+        self.assertEqual((retry["sha"], retry["build"], retry["arch"]), (self.base, "false", "true"))
+        self.aur(self.previous)
+        self.plan(fails=True)
 
     def test_order_retries_and_merge(self):
         first = self.commit("one")
@@ -106,41 +124,41 @@ fi
         merge = self.git("rev-parse", "HEAD")
         self.assertEqual(self.plan()["sha"], first)
         self.assertEqual(self.plan()["more"], "true")  # retry after cancellation
-        self.released(first)
+        self.released(self.base, first)
         retry = self.plan()
         self.assertEqual((retry["sha"], retry["build"], retry["arch"]), (first, "false", "true"))
         self.aur(first)
         self.assertEqual(self.plan()["sha"], second)
-        self.released(first, second)
+        self.released(self.base, first, second)
         self.aur(second)
         tip = self.plan()
         self.assertEqual((tip["sha"], tip["build"]), (merge, "true"))
         self.assertNotIn("more", tip)
-        self.assertEqual(tip["version"], f"0.1+git5.{merge[:7]}")
+        self.assertEqual(tip["version"], f"0.1+git6.{merge[:7]}")
 
     def test_missing_deb_and_recipe_only(self):
         first = self.commit("one")
         latest = self.commit("two")
         self.aur(latest)
-        self.released(latest)
+        self.released(self.base, latest)
         self.assertEqual(self.plan()["sha"], first)
-        self.released(first, latest)
+        self.released(self.base, first, latest)
         self.assertNotIn("arch", self.plan())
-        recipe = self.root / "girlie/PKGBUILD.in"
+        recipe = self.root / "pear/PKGBUILD.in"
         recipe.write_text(recipe.read_text().replace("pkgrel=1", "pkgrel=2"))
         action = self.plan()
         self.assertEqual((action["sha"], action["arch"], action["build"]), (latest, "true", "false"))
-        result = subprocess.check_output([self.root / "girlie/aur-needed", self.version(first), "2"],
+        result = subprocess.check_output([self.root / "pear/aur-needed", self.version(first), "2"],
                                          env=self.env, text=True, stderr=subprocess.DEVNULL)
         self.assertEqual(result, "")
 
     def test_delayed_rpc_does_not_republish(self):
         first = self.commit("one")
         second = self.commit("two")
-        self.released(first)
+        self.released(self.base, first)
         self.aur(first, cached=self.base)
         self.assertEqual(self.plan()["sha"], second)
-        self.released(first, second)
+        self.released(self.base, first, second)
         self.aur(second, cached=first)
         self.assertNotIn("arch", self.plan())
         self.recipe.rename(self.root / "offline")

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Output a workflow flag only if this version still needs publishing.
 set -euo pipefail
-version=${1:?Expected Girlie Music version}
-pkg=girlie-music-bin
+version=${1:?Expected Pear Music version}
+pkg=pear-music-bin
 current=$(curl -fsS --retry 3 --get --data-urlencode "arg[]=$pkg" \
     https://aur.archlinux.org/rpc/v5/info |
     jq -er --arg pkg "$pkg" --arg owner "${AUR_MAINTAINER:-novesce}" '

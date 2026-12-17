@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-sha=${1:?Full Girlie Music commit required}
-version=${2:?Girlie Music version required}
+sha=${1:?Full Pear Music commit required}
+version=${2:?Pear Music version required}
 digest=${3:?Debian package SHA-256 digest required}
 [[ $sha =~ ^[a-f0-9]{40}$ &&
    $version =~ ^0\.1\+git[1-9][0-9]*\.[a-f0-9]{7}$ &&
    ${version##*.} == "${sha:0:7}" && $digest =~ ^[a-f0-9]{64}$ ]] || {
-    echo 'Invalid Girlie Music release metadata.' >&2
+    echo 'Invalid Pear Music release metadata.' >&2
     exit 1
 }
 sed -e "s/@VERSION@/$version/g" -e "s/@SHA@/$sha/g" -e "s/@SUM@/$digest/g" \

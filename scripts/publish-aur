@@ -4,7 +4,7 @@ dir=$(realpath "${1:?Directory containing the verified AUR recipe is required}")
 package=${2:-avernella-bin}
 case "$package" in
     avernella-bin) app=Avernella ;;
-    girlie-music-bin) app='Girlie Music' ;;
+    pear-music-bin) app='Pear Music' ;;
     liney-bin) app=Liney ;;
     *) echo "Unknown package: $package" >&2; exit 1 ;;
 esac
@@ -41,8 +41,8 @@ if [[ "$package" != liney-bin && -f .SRCINFO ]]; then
         echo "The AUR already has a newer $app release."
         exit 0
     fi
-    if [[ "$package" == girlie-music-bin && "$current-$current_rel" == "$version-$release" ]]; then
-        echo "The AUR already has Girlie Music $current-$current_rel."
+    if [[ "$package" == pear-music-bin && "$current-$current_rel" == "$version-$release" ]]; then
+        echo "The AUR already has Pear Music $current-$current_rel."
         exit 0
     fi
 fi
