@@ -14,10 +14,19 @@ current=$(curl -fsS --retry 3 --get --data-urlencode "arg[]=$pkg" \
         else error("Unexpected AUR package or maintainer. Check AUR_MAINTAINER.")
         end')
 [[ $current == 0 || $current =~ ^0\.1\+git[1-9][0-9]*\.[0-9a-f]{7}-[1-9][0-9]*$ ]]
-if [[ $current != 0 ]]; then
-    # The RPC cache can trail a successful push for multiple workflow runs.
-    # Verify ownership above, then read the current recipe without executing
-    # or even checking out anything from the AUR repository.
+# The RPC index can temporarily return zero results even after the first
+# push. Use the public branch for queue planning in that interval. Never
+# treat an existing branch as permission to write an unverified package.
+published=
+if [[ $current == 0 ]]; then
+    published=$(git ls-remote "https://aur.archlinux.org/$pkg.git" refs/heads/master)
+    if [[ -n $published && $version != --current ]]; then
+        echo 'AUR ownership is not indexed yet. Retry publishing after the RPC refresh.' >&2
+        exit 1
+    fi
+fi
+if [[ $current != 0 || -n $published ]]; then
+    # Read only the version metadata, without checking out AUR code.
     snapshot=$(mktemp -d)
     trap 'rm -rf -- "$snapshot"' EXIT
     git clone --quiet --depth 1 --no-checkout --single-branch --branch master \

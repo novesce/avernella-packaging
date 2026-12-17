@@ -99,7 +99,19 @@ fi
         self.assertEqual(run.returncode, 0, run.stderr)
         return dict(line.split("=", 1) for line in run.stdout.splitlines())
 
+    def test_empty_rpc_after_first_push(self):
+        (self.root / "aur").write_text(json.dumps(dict(type="multiinfo", resultcount=0, results=[])))
+        next_sha = self.commit("new accent")
+        self.assertEqual(self.plan()["sha"], next_sha)
+        check = subprocess.run([self.root / "pear/aur-needed", self.version(next_sha), "1"],
+                               env=self.env, capture_output=True, text=True)
+        self.assertNotEqual(check.returncode, 0)
+        self.assertNotIn("arch=true", check.stdout)
+        self.recipe.rename(self.root / "offline")
+        self.plan(fails=True)
+
     def test_first_publication(self):
+        self.git("-C", self.recipe, "update-ref", "-d", "refs/heads/master")
         (self.root / "aur").write_text(json.dumps(dict(type="multiinfo", resultcount=0, results=[])))
         self.released()
         self.commit("second Pear release")

@@ -139,7 +139,10 @@ the recipe from the checked-in template. The account must match
 Each run selects one revision from Git history, GitHub releases and the
 AUR recipe. CI checks the maintainer through AUR RPC and reads the version
 from the Git repository's `.SRCINFO` so a cached API response cannot stall
-successive releases. If more work is pending, a separate job can dispatch the same
+successive releases. While RPC still shows zero results for an existing
+package, CI can plan the next build from the public Git branch. Publication
+waits for RPC to confirm the maintainer. If more work is pending, a separate
+job can dispatch the same
 workflow up to five more times per batch. Only this job has Actions write
 permission. It runs without a checkout or publishing keys. Scheduled checks
 pick up any remaining work, including after a cancelled run. An existing
