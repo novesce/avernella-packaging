@@ -12,10 +12,12 @@ depends=('alsa-lib' 'ca-certificates' 'dbus' 'ffmpeg' 'gnupg' 'tar' 'xz' 'fontco
          'libxrender' 'mpv' 'openssl' 'util-linux' 'zlib')
 optdepends=('firefox: use a system browser instead of installing the private runtime'
             'xorg-xwayland: run on a Wayland desktop'
-            'pipewire: stereo spatial effects'
-            'pipewire-pulse: route audio through spatial effects'
+            'pipewire: Auto Mix, stereo spatial effects and live meters'
+            'pipewire-pulse: route audio through Auto Mix and spatial effects'
             'libpulse: control spatial effects with pactl'
             'pipewire-zeroconf: discover compatible AirPlay speakers'
+            'webkitgtk-6.0: Cider plugin windows'
+            'bubblewrap: isolate Cider plugins'
             'avahi: local AirPlay discovery'
             'qrencode: display a phone remote invitation'
             'libsecret: remember Apple Music and Last.fm connections'
@@ -34,6 +36,11 @@ package() {
         bsdtar --no-same-owner --no-acls --no-xattrs --no-fflags -xf - -C "$pkgdir" \
             ./usr/bin/girlie-music ./usr/lib/girlie-music ./usr/share/doc/girlie-music \
             ./usr/share/applications/girlie-music.desktop ./usr/share/icons/hicolor
+    if [[ -f $pkgdir/usr/lib/girlie-music/girlie-atmos ]]; then
+        [[ -x $pkgdir/usr/lib/girlie-music/girlie-atmos ]] || return 1
+        install -Dm644 "$pkgdir/usr/share/doc/girlie-music/mit-kemar-copyright" \
+            "$pkgdir/usr/share/licenses/$pkgname/mit-kemar-copyright"
+    fi
     install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" \
         "$pkgdir/usr/share/doc/girlie-music/"{copyright,google-sans-copyright,kapple-copyright,third-party-notices}
 }

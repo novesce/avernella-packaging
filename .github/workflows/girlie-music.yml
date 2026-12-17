@@ -97,6 +97,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends desktop-file-utils dbus-daemon fonts-dejavu-core \
             libglib2.0-bin libmpv2 ffmpeg xvfb xauth xdotool
+          if [[ -f upstream/decoder/Cargo.toml ]]; then
+            rustup update stable --no-self-update
+            echo "RUSTUP_TOOLCHAIN=stable" >> "$GITHUB_ENV"
+            cargo +stable test --locked --release --manifest-path upstream/decoder/Cargo.toml
+          fi
           GIRLIE_TEST_MEDIA=1 dbus-run-session -- dotnet run --project upstream/tests/Tests.csproj -c Release
           upstream/tests/check-player.sh
       - name: Package and launch on Ubuntu
