@@ -30,6 +30,7 @@ jobs:
       sha: ${{ steps.plan.outputs.sha }}
       version: ${{ steps.plan.outputs.version }}
       native: ${{ steps.plan.outputs.native }}
+      avalonia: ${{ steps.plan.outputs.avalonia }}
       tag: ${{ steps.plan.outputs.tag }}
       deb: ${{ steps.plan.outputs.deb }}
       build: ${{ steps.plan.outputs.build }}
@@ -58,6 +59,7 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       DEB: ${{ needs.plan.outputs.deb }}
       NATIVE: ${{ needs.plan.outputs.native }}
+      AVALONIA: ${{ needs.plan.outputs.avalonia }}
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -69,7 +71,9 @@ jobs:
           source /etc/os-release
           [[ "$ID" == ubuntu && "$VERSION_ID" =~ ^[0-9]{2}\.[0-9]{2}$ ]]
           echo "ubuntu=$VERSION_ID" >> "$GITHUB_OUTPUT"
+      # git43 was the last revision with the C# and Avalonia client.
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        if: needs.plan.outputs.avalonia == 'true'
         with:
           dotnet-version: '10.0.x'
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -78,8 +82,10 @@ jobs:
           package-manager-cache: false
       - name: Fetch the selected revision and archive its source
         run: |
-          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
-          dotnet --version
+          if [[ "$AVALONIA" == true ]]; then
+            dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
+            dotnet --version
+          fi
           git clone -q --single-branch --branch main https://github.com/novesce/pear-music.git upstream
           git -C upstream rev-list --first-parent origin/main | grep -Fx "$SHA"
           git -C upstream checkout -q --detach "$SHA"
@@ -87,16 +93,20 @@ jobs:
           git -C upstream archive --prefix=pear-music/ "$SHA" | tar -xf - -C out/source
           git archive --prefix=avernella-packaging/ HEAD | tar -xf - -C out/source
           tar -C out/source -czf out/release/pear-music-source.tar.gz pear-music avernella-packaging
-      - name: Test the C# player, media controls and Apple adapters
+      - name: Test the decoder and Apple adapters
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends desktop-file-utils dbus-daemon fonts-dejavu-core \
-            libglib2.0-bin libmpv2 libegl1 libgl1-mesa-dri ffmpeg xvfb xauth xdotool
+            libglib2.0-bin ffmpeg xvfb xauth xdotool
           rustup update stable --no-self-update
           echo "RUSTUP_TOOLCHAIN=stable" >> "$GITHUB_ENV"
           cargo +stable test --locked --release --manifest-path upstream/decoder/Cargo.toml
-          PEAR_TEST_MEDIA=1 dbus-run-session -- dotnet run --project upstream/tests/Tests.csproj -c Release
           upstream/tests/check-player.sh
+      - name: Test the C# player and media controls
+        if: needs.plan.outputs.avalonia == 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends libmpv2 libegl1 libgl1-mesa-dri
+          PEAR_TEST_MEDIA=1 dbus-run-session -- dotnet run --project upstream/tests/Tests.csproj -c Release
       - name: Install native Wayland and Vulkan build dependencies
         if: needs.plan.outputs.native == 'true'
         run: upstream/native/tools/ubuntu-deps.sh
@@ -108,7 +118,7 @@ jobs:
           grep -Fxq "$SHA" /usr/share/doc/pear-music/source-commit
           test -x /usr/lib/pear-music/pear-atmos
           test -s /usr/share/doc/pear-music/liquid-glass-copyright
-          timeout -k 5s 45s dbus-run-session -- xvfb-run -a pear/smoke "$NATIVE"
+          timeout -k 5s 45s dbus-run-session -- xvfb-run -a pear/smoke "$NATIVE" "$AVALONIA"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ needs.plan.outputs.tag }}
@@ -135,6 +145,7 @@ jobs:
         env:
           UBUNTU: ${{ needs.build.outputs.ubuntu }}
           NATIVE: ${{ needs.plan.outputs.native }}
+          AVALONIA: ${{ needs.plan.outputs.avalonia }}
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.plan.outputs.sha }}
           TAG: ${{ needs.plan.outputs.tag }}
@@ -149,6 +160,9 @@ jobs:
           clients="Linux amd64 with .NET 10 included."
           if [[ "$NATIVE" == true ]]; then
             clients="Linux amd64. Run pear-music for Avalonia (.NET 10 included) or pear-native for the C client with Wayland and Vulkan."
+          fi
+          if [[ "$AVALONIA" == false ]]; then
+            clients="Linux amd64 with Wayland and a Vulkan driver supporting VK_EXT_descriptor_heap. pear-music opens the native C client; the C# app was retired after git43."
           fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "Pear Music $VERSION" \

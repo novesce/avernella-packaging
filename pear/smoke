@@ -12,7 +12,29 @@ export HOME="$tmp" TMPDIR="$tmp" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$t
 export XDG_CACHE_HOME="$tmp/cache" XDG_RUNTIME_DIR="$tmp/runtime" LIBGL_ALWAYS_SOFTWARE=1
 mkdir -m700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 cd "$tmp"
-if [[ ${1:-false} == true ]]; then
+native=${1:-false} avalonia=${2:-true}
+if [[ $avalonia == false ]]; then
+    # From git44 pear-music is the native player. A hosted runner has neither
+    # a Wayland session nor a descriptor-heap GPU, so check the installed
+    # layout, linking and command line instead of opening a window.
+    [[ $native == true ]]
+    desktop=/usr/share/applications/pear-music.desktop
+    desktop-file-validate "$desktop"
+    grep -Fxq 'Exec=pear-music' "$desktop"
+    grep -Fxq 'Icon=pear-music' "$desktop"
+    grep -Fxq 'StartupWMClass=pear-music' "$desktop"
+    test ! -e /usr/share/applications/pear-music-native.desktop
+    test ! -e /usr/lib/pear-music/pear-music.dll
+    [[ $(readlink -f /usr/bin/pear-music) == /usr/lib/pear-music/pear-native &&
+       $(readlink -f /usr/bin/pear-native) == /usr/lib/pear-music/pear-native ]]
+    for binary in pear-native pear-cider-worker pear-studio-worker pear-atmos; do
+        test -x "/usr/lib/pear-music/$binary"
+        /lib64/ld-linux-x86-64.so.2 --list "/usr/lib/pear-music/$binary" >/dev/null
+    done
+    timeout 5s /usr/bin/pear-music --help 2>&1 | grep '^Usage: pear-native '
+    exit 0
+fi
+if [[ $native == true ]]; then
     desktop=/usr/share/applications/pear-music-native.desktop
     desktop-file-validate "$desktop"
     grep -Fxq 'Exec=pear-native' "$desktop"

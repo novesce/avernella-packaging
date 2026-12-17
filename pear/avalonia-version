@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# git43 was the final release with the C# and Avalonia client. Later
+# releases ship only the native player, installed as pear-music.
+set -euo pipefail
+[[ ${1:-} =~ ^0\.1\+git([1-9][0-9]*)\.[a-f0-9]{7}$ ]] || exit 1
+if (( BASH_REMATCH[1] > 43 )); then echo false; else echo true; fi

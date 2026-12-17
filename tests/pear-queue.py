@@ -103,6 +103,7 @@ fi
     def test_native_payload_cutover(self):
         # Exercise the actual DEB builder and AUR extraction with tiny stand-ins
         # for the compiled clients. No SDK, GPU, installed files or network.
+        # git41 added the native player beside the C# client; git44 dropped C#.
         for name in ["LICENSE", "assets/pear-music.svg", "assets/pear-music.png", "assets/fonts/OFL.txt",
                      "decoder/README.md", "native/README.md", "third_party/Kapple-Music/LICENSE",
                      "third_party/liquid-glass-core/LICENSE", "third_party/SharpCaster/LICENSE.txt"]:
@@ -112,7 +113,9 @@ fi
         (self.app / "native/tools").mkdir()
         (self.app / "obj").mkdir()
         (self.app / "obj/project.assets.json").write_text('{"packageFolders":{}}')
+        calls = self.root / "dotnet-calls"
         self.stub("dotnet", """
+echo "$*" >> "$FIXTURE/dotnet-calls"
 out=${!#}
 mkdir -p "$out"
 for f in pear-music createdump libcoreclr.so pear-music.dll; do echo fake > "$out/$f"; done
@@ -122,35 +125,65 @@ echo '{"libraries":{}}' > "$out/pear-music.deps.json"
 for f in pear-atmos MIT-KEMAR-data.txt THIRD-PARTY-NOTICES.txt; do echo fake > "$1/$f"; done
 chmod 755 "$1/pear-atmos"
 """)
-        self.stub("app/native/tools/package.sh", """
+        beside = """
 for f in pear-native pear-cider-worker pear-studio-worker; do
     install -m755 /bin/true "$1/usr/lib/pear-music/$f"
 done
 ln -s ../lib/pear-music/pear-native "$1/usr/bin/pear-native"
 echo Exec=pear-native > "$1/usr/share/applications/pear-music-native.desktop"
 echo license > "$1/usr/share/doc/pear-music/libjpeg-copyright"
-""")
-        for revision in [40, 41]:
-            native = revision > 40
+"""
+        alone = """
+for f in pear-native pear-cider-worker pear-studio-worker; do
+    install -Dm755 /bin/true "$1/usr/lib/pear-music/$f"
+done
+mkdir -p "$1/usr/share/applications" "$1/usr/share/icons/hicolor/scalable/apps" \\
+    "$1/usr/share/icons/hicolor/256x256/apps"
+echo Exec=pear-music > "$1/usr/share/applications/pear-music.desktop"
+echo svg > "$1/usr/share/icons/hicolor/scalable/apps/pear-music.svg"
+echo png > "$1/usr/share/icons/hicolor/256x256/apps/pear-music.png"
+ln -s ../lib/pear-music/pear-native "$1/usr/bin/pear-music"
+ln -s ../lib/pear-music/pear-native "$1/usr/bin/pear-native"
+echo license > "$1/usr/share/doc/pear-music/libjpeg-copyright"
+"""
+        for revision in [40, 41, 43, 44]:
+            native, avalonia = revision > 40, revision <= 43
+            self.stub("app/native/tools/package.sh", beside if avalonia else alone)
+            if not avalonia:
+                # The native-only build must need nothing from the C# tree.
+                shutil.rmtree(self.app / "third_party/SharpCaster")
+                shutil.rmtree(self.app / "obj")
+            calls.unlink(missing_ok=True)
             version = f"0.1+git{revision}.{self.base[:7]}"
             out = self.root / str(revision)
             subprocess.run([self.root / "pear/deb", self.app, version, out], env=self.env, check=True)
+            self.assertEqual(calls.exists(), avalonia)
             deb = out / f"pear-music_{version}_amd64.deb"
             deps = subprocess.check_output(["dpkg-deb", "-f", deb, "Depends"], text=True)
             self.assertEqual("libvulkan1" in deps, native)
+            self.assertEqual("libicu" in deps, avalonia)
             recipe = subprocess.check_output([self.root / "pear/recipe", self.base, version, "f" * 64],
                                              env=self.env, text=True)
+            self.assertEqual("_native=" in recipe, avalonia)
+            self.assertNotRegex(recipe, r"@[A-Z]+@")
             (out / "PKGBUILD").write_text(recipe)
             stage = out / "pkg"
             stage.mkdir()
             subprocess.run(["bash", "-ec", 'source ./PKGBUILD; package'], cwd=out, check=True,
                            env=dict(self.env, srcdir=out, pkgdir=stage))
             self.assertTrue(os.access(stage / "usr/bin/pear-music", os.X_OK))
+            self.assertEqual((stage / "usr/bin/pear-music").is_symlink(), not avalonia)
+            self.assertTrue((stage / "usr/share/applications/pear-music.desktop").is_file())
             for path in ["usr/bin/pear-native", "usr/lib/pear-music/pear-cider-worker",
                          "usr/lib/pear-music/pear-studio-worker"]:
                 self.assertEqual(os.access(stage / path, os.X_OK), native)
-            self.assertEqual((stage / "usr/share/applications/pear-music-native.desktop").is_file(), native)
-            self.assertEqual((stage / "usr/share/licenses/pear-music-bin/libjpeg-copyright").is_file(), native)
+            self.assertEqual((stage / "usr/share/applications/pear-music-native.desktop").is_file(),
+                             native and avalonia)
+            self.assertEqual((stage / "usr/lib/pear-music/pear-music.dll").is_file(), avalonia)
+            licenses = stage / "usr/share/licenses/pear-music-bin"
+            self.assertEqual((licenses / "libjpeg-copyright").is_file(), native)
+            self.assertEqual((licenses / "sharpcaster-copyright").is_file(), avalonia)
+            self.assertEqual((licenses / "third-party-notices").is_file(), avalonia)
 
     def test_empty_rpc_after_first_push(self):
         (self.root / "aur").write_text(json.dumps(dict(type="multiinfo", resultcount=0, results=[])))

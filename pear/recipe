@@ -10,6 +10,9 @@ digest=${3:?Debian package SHA-256 digest required}
     echo 'Invalid Pear Music release metadata.' >&2
     exit 1
 }
-native=$("$(dirname "$0")/native-version" "$version")
+here=$(dirname "$0")
+native=$("$here/native-version" "$version")
+template="$here/PKGBUILD.in"
+if [[ $("$here/avalonia-version" "$version") == true ]]; then template="$here/PKGBUILD-avalonia.in"; fi
 sed -e "s/@VERSION@/$version/g" -e "s/@SHA@/$sha/g" -e "s/@SUM@/$digest/g" -e "s/@NATIVE@/$native/g" \
-    "$(dirname "$0")/PKGBUILD.in"
+    "$template"
