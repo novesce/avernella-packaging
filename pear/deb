@@ -12,6 +12,7 @@ commit=$(git -C "$src" rev-parse HEAD)
 }
 SOURCE_DATE_EPOCH=$(git -C "$src" log -1 --format=%ct)
 export SOURCE_DATE_EPOCH DOTNET_CLI_TELEMETRY_OPTOUT=1
+native=$("$(dirname "$0")/native-version" "$version")
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 root="$scratch/package"
@@ -51,6 +52,21 @@ install -m644 "$src/third_party/Kapple-Music/LICENSE" "$docs/kapple-copyright"
 install -m644 "$src/third_party/liquid-glass-core/LICENSE" "$docs/liquid-glass-copyright"
 install -m644 "$src/third_party/SharpCaster/LICENSE.txt" "$docs/sharpcaster-copyright"
 printf '%s\n' "$commit" > "$docs/source-commit"
+
+# Build after the .NET publish and chmod pass. Keep the launcher, decoder
+# and the two native workers executable in both package formats.
+native_deps=
+if [[ $native == true ]]; then
+    "$src/native/tools/package.sh" "$root"
+    for binary in pear-native pear-cider-worker pear-studio-worker; do
+        test -x "$app/$binary"
+    done
+    test -x "$root/usr/bin/pear-native"
+    test -s "$share/applications/pear-music-native.desktop"
+    test -s "$docs/libjpeg-copyright"
+    install -m644 "$src/native/README.md" "$docs/native.md"
+    native_deps=', mpv, libcurl4t64, libdbus-1-3, libfreetype6, libjansson4, libpng16-16t64, libpulse0, libvulkan1, libwayland-client0, libxkbcommon0'
+fi
 
 # Collect notices only for libraries in the published app, using the exact
 # NuGet package versions selected by the SDK (including its runtime pack).
@@ -99,7 +115,7 @@ Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: ca-certificates, dbus, ffmpeg, libmpv2, util-linux, libc6, libgcc-s1, libstdc++6,
  libicu74 | libicu76 | libicu78, libssl3t64, libgssapi-krb5-2, zlib1g, libfontconfig1,
  libgl1, libegl1, libgtk-3-0t64, libice6, libsm6, libx11-6, libxcursor1, libxext6, libxfixes3,
- libxi6, libxrandr2, libxrender1, libx11-xcb1, libasound2t64, gpg, tar, xz-utils
+ libxi6, libxrandr2, libxrender1, libx11-xcb1, libasound2t64, gpg, tar, xz-utils$native_deps
 Recommends: xwayland, xdg-desktop-portal
 Suggests: firefox | firefox-esr, libsecret-tools, pipewire-bin, pulseaudio-utils, libpipewire-0.3-modules, pipewire-pulse, libwebkitgtk-6.0-4, bubblewrap, avahi-daemon, qrencode, fonts-noto-cjk
 Description: Independent Apple Music client for Linux

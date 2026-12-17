@@ -12,6 +12,18 @@ export HOME="$tmp" TMPDIR="$tmp" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$t
 export XDG_CACHE_HOME="$tmp/cache" XDG_RUNTIME_DIR="$tmp/runtime" LIBGL_ALWAYS_SOFTWARE=1
 mkdir -m700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 cd "$tmp"
+if [[ ${1:-false} == true ]]; then
+    desktop=/usr/share/applications/pear-music-native.desktop
+    desktop-file-validate "$desktop"
+    grep -Fxq 'Exec=pear-native' "$desktop"
+    grep -Fxq 'Icon=pear-music' "$desktop"
+    for binary in pear-native pear-cider-worker pear-studio-worker; do
+        test -x "/usr/lib/pear-music/$binary"
+        /lib64/ld-linux-x86-64.so.2 --list "/usr/lib/pear-music/$binary" >/dev/null
+    done
+    # A hosted runner has neither a Wayland session nor a descriptor-heap GPU.
+    timeout 5s /usr/bin/pear-native --help 2>&1 | grep '^Usage: pear-native '
+fi
 /usr/bin/pear-music --downloads &
 app=$!
 name=org.mpris.MediaPlayer2.pear_music

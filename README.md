@@ -108,11 +108,18 @@ The workflow checks that the AUR package belongs to `novesce`. After an AUR acco
 ## Pear Music
 
 Install [pear-music-bin](https://aur.archlinux.org/packages/pear-music-bin)
-on Arch Linux or CachyOS with `yay -S pear-music-bin`. On Debian 13 or
-Ubuntu 24.04 (amd64), download the newest
+on Arch Linux or CachyOS with `yay -S pear-music-bin`. On Ubuntu (amd64), download the newest
 [Pear Music Debian package](https://github.com/novesce/avernella-packaging/releases?q=pear-music)
-and run `sudo apt install ./pear-music_*_amd64.deb`. The .NET 10 runtime
-is included. Use **Preferences → Private Gecko** to install a verified copy
+and run `sudo apt install ./pear-music_*_amd64.deb`. The release notes identify
+the Ubuntu version used for that build. From git41 onward, one package installs
+both launchers.
+
+- `pear-music` opens the original Avalonia client with its bundled .NET 10 runtime.
+- `pear-native` opens the native C client. It requires Wayland, a Linux kernel
+  with io_uring available and a Vulkan driver supporting `VK_EXT_descriptor_heap`.
+  The package includes the plugin and Audio Studio workers alongside the player.
+
+Use **Preferences → Private Gecko** to install a verified copy
 of Firefox Nightly for Pear, or use a native Firefox installation. See the
 [client README](https://github.com/novesce/pear-music#binary-packages)
 for sign-in, optional features and per-user installs.
@@ -130,8 +137,11 @@ fix on main before skipping git37 on the AUR. Git38 goes through all
 normal checks. To run a check immediately, use
 `gh workflow run pear-music.yml -R novesce/avernella-packaging --ref main`.
 
-CI tests the player, builds a self-contained x86-64 package, installs it on
-GitHub’s `ubuntu-latest` runner and checks the window and media controls on a private display. A
+CI builds and installs the x86-64 Debian package on GitHub’s `ubuntu-latest`
+runner. It checks the Avalonia window and media controls on a private display.
+Both the Ubuntu and Arch tests validate the native desktop file, load the
+native executable and its workers, and run `pear-native --help`. Testing
+the live native interface requires a compatible GPU and Wayland session. A
 release tagged `pear-music-<full source commit>` contains the Debian package,
 source archive and SHA256SUMS. Avernella keeps its own latest release.
 The Arch job checks the Debian asset against both GitHub's digest and

@@ -17,6 +17,8 @@ count=$(git -C "$tmp/app" rev-list --count "$sha")
 rel=$(sed -nE 's/^pkgrel=([0-9]+)$/\1/p' PKGBUILD.in)
 [[ $sha =~ ^[0-9a-f]{40}$ && $count =~ ^[1-9][0-9]*$ && $rel =~ ^[1-9][0-9]*$ ]]
 version="0.1+git$count.${sha:0:7}"
+native=$(./native-version "$version")
+echo "native=$native"
 tag="pear-music-$sha"
 deb="pear-music_${version}_amd64.deb"
 printf 'sha=%s\nversion=%s\ntag=%s\ndeb=%s\n' "$sha" "$version" "$tag" "$deb"

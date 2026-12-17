@@ -29,6 +29,7 @@ jobs:
     outputs:
       sha: ${{ steps.plan.outputs.sha }}
       version: ${{ steps.plan.outputs.version }}
+      native: ${{ steps.plan.outputs.native }}
       tag: ${{ steps.plan.outputs.tag }}
       deb: ${{ steps.plan.outputs.deb }}
       build: ${{ steps.plan.outputs.build }}
@@ -49,13 +50,14 @@ jobs:
     needs: plan
     if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     outputs:
       ubuntu: ${{ steps.platform.outputs.ubuntu }}
     env:
       SHA: ${{ needs.plan.outputs.sha }}
       VERSION: ${{ needs.plan.outputs.version }}
       DEB: ${{ needs.plan.outputs.deb }}
+      NATIVE: ${{ needs.plan.outputs.native }}
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -95,7 +97,10 @@ jobs:
           cargo +stable test --locked --release --manifest-path upstream/decoder/Cargo.toml
           PEAR_TEST_MEDIA=1 dbus-run-session -- dotnet run --project upstream/tests/Tests.csproj -c Release
           upstream/tests/check-player.sh
-      - name: Package and launch on Ubuntu
+      - name: Install native Wayland and Vulkan build dependencies
+        if: needs.plan.outputs.native == 'true'
+        run: upstream/native/tools/ubuntu-deps.sh
+      - name: Compile and check the Ubuntu package
         run: |
           pear/deb upstream "$VERSION" out/release
           sudo apt-get install -y --no-install-recommends "./out/release/$DEB"
@@ -103,7 +108,7 @@ jobs:
           grep -Fxq "$SHA" /usr/share/doc/pear-music/source-commit
           test -x /usr/lib/pear-music/pear-atmos
           test -s /usr/share/doc/pear-music/liquid-glass-copyright
-          timeout -k 5s 45s dbus-run-session -- xvfb-run -a pear/smoke
+          timeout -k 5s 45s dbus-run-session -- xvfb-run -a pear/smoke "$NATIVE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ needs.plan.outputs.tag }}
@@ -129,6 +134,7 @@ jobs:
         working-directory: release
         env:
           UBUNTU: ${{ needs.build.outputs.ubuntu }}
+          NATIVE: ${{ needs.plan.outputs.native }}
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.plan.outputs.sha }}
           TAG: ${{ needs.plan.outputs.tag }}
@@ -140,9 +146,13 @@ jobs:
             [[ -f "$file" && ! -L "$file" && -s "$file" ]]
           done
           sha256sum "$DEB" pear-music-source.tar.gz > SHA256SUMS
+          clients="Linux amd64 with .NET 10 included."
+          if [[ "$NATIVE" == true ]]; then
+            clients="Linux amd64. Run pear-music for Avalonia (.NET 10 included) or pear-native for the C client with Wayland and Vulkan."
+          fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "Pear Music $VERSION" \
-            --notes "Linux amd64 with .NET 10 included. Built and tested on Ubuntu $UBUNTU (ubuntu-latest) from https://github.com/novesce/pear-music/commit/$SHA. On Arch Linux and CachyOS install pear-music-bin from the AUR." \
+            --notes "$clients Built and tested on Ubuntu $UBUNTU (ubuntu-latest) from https://github.com/novesce/pear-music/commit/$SHA. On Arch Linux and CachyOS install pear-music-bin from the AUR." \
             "$DEB" pear-music-source.tar.gz SHA256SUMS
 
   arch:

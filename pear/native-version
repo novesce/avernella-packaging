@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# git40 was the final Avalonia-only release. Older, immutable releases can
+# still pass through the Arch queue without requiring files they never had.
+set -euo pipefail
+[[ ${1:-} =~ ^0\.1\+git([1-9][0-9]*)\.[a-f0-9]{7}$ ]] || exit 1
+if (( BASH_REMATCH[1] > 40 )); then echo true; else echo false; fi

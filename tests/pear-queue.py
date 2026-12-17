@@ -99,6 +99,59 @@ fi
         self.assertEqual(run.returncode, 0, run.stderr)
         return dict(line.split("=", 1) for line in run.stdout.splitlines())
 
+    @unittest.skipUnless(shutil.which("bsdtar") and shutil.which("dpkg-deb"), "needs bsdtar and dpkg-deb")
+    def test_native_payload_cutover(self):
+        # Exercise the actual DEB builder and AUR extraction with tiny stand-ins
+        # for the compiled clients. No SDK, GPU, installed files or network.
+        for name in ["LICENSE", "assets/pear-music.svg", "assets/pear-music.png", "assets/fonts/OFL.txt",
+                     "decoder/README.md", "native/README.md", "third_party/Kapple-Music/LICENSE",
+                     "third_party/liquid-glass-core/LICENSE", "third_party/SharpCaster/LICENSE.txt"]:
+            path = self.app / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("fixture\n")
+        (self.app / "native/tools").mkdir()
+        (self.app / "obj").mkdir()
+        (self.app / "obj/project.assets.json").write_text('{"packageFolders":{}}')
+        self.stub("dotnet", """
+out=${!#}
+mkdir -p "$out"
+for f in pear-music createdump libcoreclr.so pear-music.dll; do echo fake > "$out/$f"; done
+echo '{"libraries":{}}' > "$out/pear-music.deps.json"
+""")
+        self.stub("app/build-decoder.sh", """
+for f in pear-atmos MIT-KEMAR-data.txt THIRD-PARTY-NOTICES.txt; do echo fake > "$1/$f"; done
+chmod 755 "$1/pear-atmos"
+""")
+        self.stub("app/native/tools/package.sh", """
+for f in pear-native pear-cider-worker pear-studio-worker; do
+    install -m755 /bin/true "$1/usr/lib/pear-music/$f"
+done
+ln -s ../lib/pear-music/pear-native "$1/usr/bin/pear-native"
+echo Exec=pear-native > "$1/usr/share/applications/pear-music-native.desktop"
+echo license > "$1/usr/share/doc/pear-music/libjpeg-copyright"
+""")
+        for revision in [40, 41]:
+            native = revision > 40
+            version = f"0.1+git{revision}.{self.base[:7]}"
+            out = self.root / str(revision)
+            subprocess.run([self.root / "pear/deb", self.app, version, out], env=self.env, check=True)
+            deb = out / f"pear-music_{version}_amd64.deb"
+            deps = subprocess.check_output(["dpkg-deb", "-f", deb, "Depends"], text=True)
+            self.assertEqual("libvulkan1" in deps, native)
+            recipe = subprocess.check_output([self.root / "pear/recipe", self.base, version, "f" * 64],
+                                             env=self.env, text=True)
+            (out / "PKGBUILD").write_text(recipe)
+            stage = out / "pkg"
+            stage.mkdir()
+            subprocess.run(["bash", "-ec", 'source ./PKGBUILD; package'], cwd=out, check=True,
+                           env=dict(self.env, srcdir=out, pkgdir=stage))
+            self.assertTrue(os.access(stage / "usr/bin/pear-music", os.X_OK))
+            for path in ["usr/bin/pear-native", "usr/lib/pear-music/pear-cider-worker",
+                         "usr/lib/pear-music/pear-studio-worker"]:
+                self.assertEqual(os.access(stage / path, os.X_OK), native)
+            self.assertEqual((stage / "usr/share/applications/pear-music-native.desktop").is_file(), native)
+            self.assertEqual((stage / "usr/share/licenses/pear-music-bin/libjpeg-copyright").is_file(), native)
+
     def test_empty_rpc_after_first_push(self):
         (self.root / "aur").write_text(json.dumps(dict(type="multiinfo", resultcount=0, results=[])))
         next_sha = self.commit("new accent")

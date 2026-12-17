@@ -11,6 +11,7 @@ install -m644 "$out/PKGBUILD" .
 runuser -u builder -- makepkg --printsrcinfo > .SRCINFO
 version=$(awk '$1 == "pkgver" { print $3 }' .SRCINFO)
 [[ $version =~ ^0\.1\+git[1-9][0-9]*\.[a-f0-9]{7}$ ]]
+native=$("$(dirname "$smoke")/native-version" "$version")
 deb="pear-music_${version}_amd64.deb"
 install -m644 "$out/$deb" .
 mapfile -t deps < <(awk '$1 == "depends" { print $3 }' .SRCINFO)
@@ -37,10 +38,15 @@ app=/usr/lib/pear-music
    -s /usr/lib/libmpv.so.2 && -x /usr/bin/gpg && -x /usr/bin/tar && -x /usr/bin/xz ]]
 [[ -x $app/pear-atmos && -s /usr/share/licenses/pear-music-bin/mit-kemar-copyright &&
    -s /usr/share/licenses/pear-music-bin/liquid-glass-copyright ]]
+if [[ $native == true ]]; then
+    test -s /usr/share/licenses/pear-music-bin/libjpeg-copyright
+    grep -Fq 'depends = vulkan-icd-loader' .SRCINFO
+    grep -Fq 'depends = openssl-3' .SRCINFO
+fi
 for elf in "$app/pear-music" "$app/pear-atmos" "$app/createdump" "$app"/*.so; do
     runuser -u builder -- /usr/lib/ld-linux-x86-64.so.2 --list "$elf" > /dev/null
 done
 # Minimal container images have no machine ID until first boot.
 if [[ ! -s /etc/machine-id ]]; then dbus-uuidgen > /etc/machine-id; fi
 install -d -m1777 /tmp/.X11-unix
-runuser -u builder -- timeout -k 5s 45s dbus-run-session -- xvfb-run -a "$smoke"
+runuser -u builder -- timeout -k 5s 45s dbus-run-session -- xvfb-run -a "$smoke" "$native"
