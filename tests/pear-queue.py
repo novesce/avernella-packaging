@@ -148,6 +148,26 @@ fi
         self.assertNotIn("more", tip)
         self.assertEqual(tip["version"], f"0.1+git6.{merge[:7]}")
 
+    def test_withhold_only_the_broken_arch_revision(self):
+        bad = self.commit("crash on close")
+        rule = self.root / "pear/aur-skip"
+        rule.write_text(f"{bad} {'1' * 40}\n")
+        self.released(self.base, bad)
+        self.plan(fails=True)  # Replacement absent.
+        fixed = self.commit("await the renderer")
+        rule.write_text(f"{bad} {fixed}\n")
+        self.released(self.base)
+        self.plan(fails=True)  # Missing release still needs review.
+        self.released(self.base, bad)
+        later = self.commit("ordinary update")
+        action = self.plan()
+        self.assertEqual((action["sha"], action["build"]), (fixed, "true"))
+        self.released(self.base, bad, fixed)
+        action = self.plan()
+        self.assertEqual((action["sha"], action["arch"]), (fixed, "true"))
+        self.aur(fixed)
+        self.assertEqual(self.plan()["sha"], later)
+
     def test_missing_deb_and_recipe_only(self):
         first = self.commit("one")
         latest = self.commit("two")

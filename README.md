@@ -123,7 +123,11 @@ jobs. Each first-parent commit gets its own release beginning with the
 one that introduced `desktop/pear-music.desktop`. This keeps the earlier
 Girlie Music releases separate. Multiple commits in one
 push are processed oldest first. A merge produces one package for the merge
-commit. To run a check immediately, use
+commit. The [AUR exception](pear/aur-skip) pairs the exact git37 revision
+that [crashed on shutdown on Arch](https://github.com/novesce/avernella-packaging/actions/runs/50020417530)
+with its git38 fix. The queue retains the Debian release and requires the
+fix on main before skipping git37 on the AUR. Git38 goes through all
+normal checks. To run a check immediately, use
 `gh workflow run pear-music.yml -R novesce/avernella-packaging --ref main`.
 
 CI tests the player, builds a self-contained x86-64 package, installs it on

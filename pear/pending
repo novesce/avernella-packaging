@@ -36,9 +36,21 @@ while read -r sha; do
     if [[ $sha =~ ^[0-9a-f]{40}$ ]]; then released[$sha]=1; fi
 done <<< "$published"
 
+# The git37 Debian release passed Ubuntu but crashed twice on Arch at
+# shutdown. Only omit that exact AUR revision once its fix is on main.
+read -r blocked fixed < "$(dirname "$0")/aur-skip"
+[[ $blocked =~ ^[0-9a-f]{40}$ && $fixed =~ ^[0-9a-f]{40}$ && $blocked != "$fixed" ]]
 after_aur=false
 if [[ -z $arch ]]; then after_aur=true; fi
 while read -r sha; do
+    if [[ $sha == "$blocked" ]]; then
+        if [[ ! -v released[$sha] ]] || ! grep -Fxq "$fixed" <<< "$history"; then
+            echo "Check the withheld Pear release and its replacement before proceeding." >&2
+            exit 1
+        fi
+        if [[ $sha == "$arch" ]]; then after_aur=true; fi
+        continue
+    fi
     if [[ $after_aur == true || ! -v released[$sha] ]]; then
         echo "$sha"
         exit 0
