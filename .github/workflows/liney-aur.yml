@@ -70,11 +70,19 @@ jobs:
           curl -fLsS --retry 3 -o "$deb" "https://github.com/Cytech-Team/Liney/releases/download/v$VERSION/$deb"
           printf '%s  %s\n' "$DEB_SUM" "$deb" | sha256sum --check --strict
           curl -fLsS --retry 3 -o "$license" "https://raw.githubusercontent.com/Cytech-Team/Liney/v$VERSION/LICENSE"
-          grep -Fxq 'SPDX-License-Identifier: LicenseRef-TLL-1.0' "$license"
+          # liney/PKGBUILD.in names the one license whose terms were reviewed.
+          # Any other upstream license stops publishing until someone reviews it.
+          reviewed=$(sed -n "s/^license=('\(LicenseRef-TLL-[0-9.]*\)')$/\1/p" "$GITHUB_WORKSPACE/liney/PKGBUILD.in")
+          [[ $reviewed =~ ^LicenseRef-TLL-[0-9]+\.[0-9]+$ ]]
+          spdx=$(sed -n 's/^SPDX-License-Identifier: //p' "$license" | head -n1)
+          control=$(dpkg-deb -f "$deb" License)
+          if [[ "$spdx" != "$reviewed" || "$control" != "$reviewed" ]]; then
+            echo "::error::Liney v$VERSION ships ${spdx:-no SPDX identifier} (LICENSE) and ${control:-no License field} (.deb), but liney/PKGBUILD.in was reviewed for $reviewed. Read the new terms, then update license= in liney/PKGBUILD.in."
+            exit 1
+          fi
           test "$(dpkg-deb -f "$deb" Package)" = liney
           test "$(dpkg-deb -f "$deb" Version)" = "$VERSION"
           test "$(dpkg-deb -f "$deb" Architecture)" = amd64
-          test "$(dpkg-deb -f "$deb" License)" = LicenseRef-TLL-1.0
           sha256sum "$license" | cut -d ' ' -f1 > license.sha256
           "$GITHUB_WORKSPACE/liney/recipe" "$VERSION" "$DEB_SUM" \
             "$(<license.sha256)" > PKGBUILD
