@@ -203,6 +203,19 @@ echo license > "$1/usr/share/doc/pear-music/libjpeg-copyright"
         self.recipe.rename(self.root / "offline")
         self.plan(fails=True)
 
+    def test_desktop_url_handler(self):
+        file = self.root / "pear-music.desktop"
+        for command, schemes, valid in [
+            ("pear-music", False, True), ("pear-music %U", True, True),
+            ("pear-music", True, False), ("pear-music %U", False, False),
+            ("pear-music --other %U", True, False), ("other %U", True, False),
+        ]:
+            with self.subTest(command=command, schemes=schemes):
+                file.write_text(f"[Desktop Entry]\nExec={command}\nIcon=pear-music\n" +
+                                ("MimeType=x-scheme-handler/pear;\n" if schemes else ""))
+                result = subprocess.run([self.root / "pear/check-launcher", file], env=self.env)
+                self.assertEqual(result.returncode == 0, valid)
+
     def test_first_publication(self):
         self.git("-C", self.recipe, "update-ref", "-d", "refs/heads/master")
         (self.root / "aur").write_text(json.dumps(dict(type="multiinfo", resultcount=0, results=[])))

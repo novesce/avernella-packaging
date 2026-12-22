@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# A URL handler must receive the URLs handed to it by the desktop.
+set -euo pipefail
+desktop=${1:?Path to pear-music.desktop required}
+expected='Exec=pear-music'
+if grep -Eq '^MimeType=.*x-scheme-handler/' "$desktop"; then
+    expected+=' %U'
+fi
+[[ $(grep '^Exec=' "$desktop") == "$expected" ]]
+grep -Fxq 'Icon=pear-music' "$desktop"

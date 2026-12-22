@@ -30,8 +30,7 @@ grep -Fq "/releases/download/pear-music-$commit/$deb" .SRCINFO
 
 desktop=/usr/share/applications/pear-music.desktop
 desktop-file-validate "$desktop"
-grep -Fxq 'Exec=pear-music' "$desktop"
-grep -Fxq 'Icon=pear-music' "$desktop"
+"$(dirname "$smoke")/check-launcher" "$desktop"
 [[ -s /usr/share/icons/hicolor/scalable/apps/pear-music.svg &&
    -s /usr/share/icons/hicolor/256x256/apps/pear-music.png ]]
 app=/usr/lib/pear-music

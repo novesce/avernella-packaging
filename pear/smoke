@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run under a private dbus-run-session and xvfb-run. Downloads skips Apple startup.
 set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d /tmp/pear-smoke.XXXXXXXX)
 app=
 cleanup() {
@@ -20,8 +21,7 @@ if [[ $avalonia == false ]]; then
     [[ $native == true ]]
     desktop=/usr/share/applications/pear-music.desktop
     desktop-file-validate "$desktop"
-    grep -Fxq 'Exec=pear-music' "$desktop"
-    grep -Fxq 'Icon=pear-music' "$desktop"
+    "$here/check-launcher" "$desktop"
     grep -Fxq 'StartupWMClass=pear-music' "$desktop"
     test ! -e /usr/share/applications/pear-music-native.desktop
     test ! -e /usr/lib/pear-music/pear-music.dll
