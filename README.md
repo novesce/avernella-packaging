@@ -128,13 +128,22 @@ of Firefox Nightly for Pear, or use a native Firefox installation. See the
 [client README](https://github.com/novesce/pear-music#binary-packages)
 for sign-in, optional features and per-user installs.
 
-The [Pear workflow](.github/workflows/pear-music.yml) checks
-`novesce/pear-music:main` every five minutes. GitHub can delay scheduled
-jobs. Each first-parent commit gets its own release beginning with the
+After the tests and Debian build pass on Pear Music’s main branch, Pear
+requests the [packaging workflow](.github/workflows/pear-music.yml).
+A five-minute schedule also checks for pending work. GitHub can delay those
+checks. The queue follows first-parent commits beginning with the
 one that introduced `desktop/pear-music.desktop`. This keeps the earlier
 Girlie Music releases separate. Multiple commits in one
 push are processed oldest first. A merge produces one package for the merge
-commit. The [AUR exception](pear/aur-skip) pairs the exact git37 revision
+commit.
+
+The [retired backlog](pear/superseded) starts at git63, whose adapter
+tests failed, and ends immediately before git117 (`848d92c`). Those 48
+unpublished first-parent revisions are excluded from both destinations.
+Both exact commits must be on main in that order. Git117 and all subsequent
+revisions go through the normal release checks in order.
+
+The [AUR exception](pear/aur-skip) pairs the exact git37 revision
 that [crashed on shutdown on Arch](https://github.com/novesce/avernella-packaging/actions/runs/50020417530)
 with its git38 fix. The queue retains the Debian release and requires the
 fix on main before skipping git37 on the AUR. Git38 goes through all

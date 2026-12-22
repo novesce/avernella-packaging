@@ -21,6 +21,21 @@ if [[ $current != 0 ]]; then
     [[ "0.1+git$(git -C "$app" rev-list --count "$arch").${arch:0:7}" == "$version" ]]
 fi
 
+# One closed backlog, for both destinations. Validate both ends on the
+# first-parent chain before excluding anything. The replacement itself must
+# still pass every build and publish check. Never use a moving tip as a cutoff.
+retire=$(dirname "$0")/superseded
+declare -A retired=()
+if [[ -s $retire ]]; then
+    read -r start resume < "$retire"
+    [[ $start =~ ^[0-9a-f]{40}$ && $resume =~ ^[0-9a-f]{40}$ && $start != "$resume" ]]
+    grep -Fxq "$start" <<< "$history"
+    grep -Fxq "$resume" <<< "$history"
+    git -C "$app" merge-base --is-ancestor "$start" "$resume"
+    range=$(git -C "$app" rev-list --first-parent "$start^..$resume^")
+    while read -r sha; do retired[$sha]=1; done <<< "$range"
+fi
+
 # One paginated request rather than a release API call per commit. The
 # selected tag gets a second, exact asset check in plan before any build.
 # shellcheck disable=SC2016 # $sha and $files are jq variables.
@@ -43,6 +58,10 @@ read -r blocked fixed < "$(dirname "$0")/aur-skip"
 after_aur=false
 if [[ -z $arch ]]; then after_aur=true; fi
 while read -r sha; do
+    if [[ -v retired[$sha] ]]; then
+        if [[ $sha == "$arch" ]]; then after_aur=true; fi
+        continue
+    fi
     if [[ $sha == "$blocked" ]]; then
         if [[ ! -v released[$sha] ]] || ! grep -Fxq "$fixed" <<< "$history"; then
             echo "Check the withheld Pear release and its replacement before proceeding." >&2

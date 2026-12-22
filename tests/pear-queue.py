@@ -28,6 +28,8 @@ class PearQueue(unittest.TestCase):
                         GIT_CONFIG_VALUE_1="https://aur.archlinux.org/pear-music-bin.git",
                         GIT_CONFIG_VALUE_0=ORIGIN)
         shutil.copytree(ROOT / "pear", root / "pear")
+        self.retire = root / "pear/superseded"
+        self.retire.write_text("")  # The fixture has its own first-parent history.
         self.git("init", "-q", "-b", "main")
         self.git("-C", self.recipe, "init", "-q", "-b", "master")
         desktop = self.app / "desktop"
@@ -166,6 +168,11 @@ echo license > "$1/usr/share/doc/pear-music/libjpeg-copyright"
                                              env=self.env, text=True)
             self.assertEqual("_native=" in recipe, avalonia)
             self.assertNotRegex(recipe, r"@[A-Z]+@")
+            if not avalonia:
+                for name in ("libfontconfig1", "libfribidi0", "libharfbuzz0b"):
+                    self.assertIn(name, deps)
+                for name in ("fontconfig", "fribidi", "harfbuzz"):
+                    self.assertIn(f"'{name}'", recipe)
             (out / "PKGBUILD").write_text(recipe)
             stage = out / "pkg"
             stage.mkdir()
@@ -233,6 +240,26 @@ echo license > "$1/usr/share/doc/pear-music/libjpeg-copyright"
         self.assertEqual((tip["sha"], tip["build"]), (merge, "true"))
         self.assertNotIn("more", tip)
         self.assertEqual(tip["version"], f"0.1+git6.{merge[:7]}")
+
+    def test_retire_backlog_without_skipping_the_replacement_or_new_commits(self):
+        start = self.commit("broken adapter")
+        middle = self.commit("old unpublished package")
+        self.retire.write_text(f"{start} {'1' * 40}\n")
+        self.plan(fails=True)
+        resume = self.commit("tested replacement")
+        later = self.commit("next package")
+        self.retire.write_text(f"{resume} {start}\n")
+        self.plan(fails=True)
+        self.retire.write_text(f"{start} {resume}\n")
+        action = self.plan()
+        self.assertEqual((action["sha"], action["build"], action["more"]), (resume, "true", "true"))
+        self.released(self.base, resume)
+        for current in (self.base, middle):
+            self.aur(current)
+            retry = self.plan()
+            self.assertEqual((retry["sha"], retry["arch"], retry["build"]), (resume, "true", "false"))
+        self.aur(resume)
+        self.assertEqual(self.plan()["sha"], later)
 
     def test_withhold_only_the_broken_arch_revision(self):
         bad = self.commit("crash on close")

@@ -73,6 +73,7 @@ if [[ $native == true ]]; then
     if [[ $avalonia == true ]]; then
         test -s "$share/applications/pear-music-native.desktop"
     else
+        native_deps+=', libfontconfig1, libfribidi0, libharfbuzz0b'
         # From git44 the native player is the only client and owns pear-music.
         [[ -L "$root/usr/bin/pear-music" && $(readlink "$root/usr/bin/pear-music") == ../lib/pear-music/pear-native ]]
         test -s "$share/applications/pear-music.desktop"
@@ -154,7 +155,7 @@ Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: ca-certificates, dbus, ffmpeg, util-linux, libc6, libssl3t64, zlib1g, gpg, tar,
  xz-utils$native_deps
 Recommends: mesa-vulkan-drivers | vulkan-icd, xdg-desktop-portal
-Suggests: firefox | firefox-esr, libsecret-tools, pipewire-bin, pulseaudio-utils, libpipewire-0.3-modules, pipewire-pulse, libwebkitgtk-6.0-4, bubblewrap, avahi-daemon, fonts-noto-cjk
+Suggests: firefox | firefox-esr, libsecret-tools, pipewire-bin, pulseaudio-utils, libpipewire-0.3-modules, pipewire-pulse, libwebkitgtk-6.0-4, bubblewrap, avahi-daemon, fonts-noto-cjk, libthai0
 Description: Independent Apple Music client for Linux
  Browse Apple Music, stream live radio and play local music in a native
  Wayland and Vulkan interface. Use the optional private Firefox Nightly
