@@ -40,13 +40,13 @@ if [[ $avalonia == true ]]; then
     elves=("$app/pear-music" "$app/pear-atmos" "$app/createdump" "$app"/*.so)
 else
     [[ $(readlink -f /usr/bin/pear-music) == "$app/pear-native" && -x /usr/bin/mpv && -x /usr/bin/ffmpeg ]]
-    # A clean install must provide the browser Pear launches for Apple sign-in.
-    grep -Eq '^[[:space:]]*depends = firefox$' .SRCINFO
-    test -x /usr/bin/firefox
-    runuser -u builder -- timeout 15s /usr/bin/firefox --version
+    # First launch provisions the browser in the user's data directory.
+    for binary in curl gpg tar xz; do test -x "/usr/bin/$binary"; done
+    for library in libgtk-3.so.0 libasound.so.2 libXtst.so.6; do test -e "/usr/lib/$library"; done
+    test -f /usr/lib/systemd/user/timers.target.wants/pear-music-gecko-update.timer
     test ! -e /usr/share/applications/pear-music-native.desktop
     grep -Fq 'license = IJG' .SRCINFO
-    if grep -Eq 'depends = (dotnet|icu|gtk3|libx11)' .SRCINFO; then exit 1; fi
+    if grep -Eq '^[[:space:]]*depends = (dotnet|icu|firefox)' .SRCINFO; then exit 1; fi
     elves=("$app"/pear-{native,cider-worker,studio-worker,atmos})
 fi
 [[ -x $app/pear-atmos && -s /usr/share/licenses/pear-music-bin/mit-kemar-copyright &&

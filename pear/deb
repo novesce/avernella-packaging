@@ -73,7 +73,11 @@ if [[ $native == true ]]; then
     if [[ $avalonia == true ]]; then
         test -s "$share/applications/pear-music-native.desktop"
     else
-        native_deps+=', libfontconfig1, libfribidi0, libharfbuzz0b'
+        native_deps+=', libfontconfig1, libfribidi0, libharfbuzz0b, curl, libgtk-3-0t64, libasound2t64, libxtst6, libx11-xcb1'
+        units="$root/usr/lib/systemd/user"
+        install -Dm644 -t "$units" "$(dirname "$0")"/pear-music-gecko-update.{timer,service}
+        mkdir -p "$units/timers.target.wants"
+        ln -s ../pear-music-gecko-update.timer "$units/timers.target.wants/"
         # From git44 the native player is the only client and owns pear-music.
         [[ -L "$root/usr/bin/pear-music" && $(readlink "$root/usr/bin/pear-music") == ../lib/pear-music/pear-native ]]
         test -s "$share/applications/pear-music.desktop"
@@ -155,12 +159,11 @@ Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: ca-certificates, dbus, ffmpeg, util-linux, libc6, libssl3t64, zlib1g, gpg, tar,
  xz-utils$native_deps
 Recommends: mesa-vulkan-drivers | vulkan-icd, xdg-desktop-portal
-Suggests: firefox | firefox-esr, libsecret-tools, pipewire-bin, pulseaudio-utils, libpipewire-0.3-modules, pipewire-pulse, libwebkitgtk-6.0-4, bubblewrap, avahi-daemon, fonts-noto-cjk, libthai0
+Suggests: libsecret-tools, pipewire-bin, pulseaudio-utils, libpipewire-0.3-modules, pipewire-pulse, libwebkitgtk-6.0-4, bubblewrap, avahi-daemon, fonts-noto-cjk, libthai0
 Description: Independent Apple Music client for Linux
  Browse Apple Music, stream live radio and play local music in a native
- Wayland and Vulkan interface. Use the optional private Firefox Nightly
- runtime or an installed Firefox browser for streaming. Full songs require
- a subscription.
+ Wayland and Vulkan interface. Pear downloads a private Firefox Nightly
+ from Mozilla for Apple Music. Full songs require a subscription.
 CONTROL
 fi
 dpkg-deb --root-owner-group -Zxz -z4 --build "$root" "$out/pear-music_${version}_amd64.deb"

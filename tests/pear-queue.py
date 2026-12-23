@@ -170,12 +170,13 @@ echo license > "$1/usr/share/doc/pear-music/libjpeg-copyright"
             self.assertNotRegex(recipe, r"@[A-Z]+@")
             (out / "PKGBUILD").write_text(recipe)
             if not avalonia:
-                for name in ("libfontconfig1", "libfribidi0", "libharfbuzz0b"):
+                for name in ("libfontconfig1", "libfribidi0", "libharfbuzz0b", "libgtk-3-0t64", "curl", "libasound2t64", "libxtst6"):
                     self.assertIn(name, deps)
                 dependencies = subprocess.check_output(
                     ["bash", "-ec", 'source ./PKGBUILD; printf "%s\\n" "${depends[@]}"'],
                     cwd=out, text=True, env=self.env).splitlines()
-                for name in ("firefox", "fontconfig", "fribidi", "harfbuzz"):
+                self.assertNotIn("firefox", dependencies)
+                for name in ("alsa-lib", "gtk3", "libxtst", "gnupg", "curl", "fontconfig", "fribidi", "harfbuzz"):
                     self.assertIn(name, dependencies)
             stage = out / "pkg"
             stage.mkdir()
@@ -190,6 +191,11 @@ echo license > "$1/usr/share/doc/pear-music/libjpeg-copyright"
             self.assertEqual((stage / "usr/share/applications/pear-music-native.desktop").is_file(),
                              native and avalonia)
             self.assertEqual((stage / "usr/lib/pear-music/pear-music.dll").is_file(), avalonia)
+            if not avalonia:
+                units = stage / "usr/lib/systemd/user"
+                timer = units / "timers.target.wants/pear-music-gecko-update.timer"
+                self.assertIn("OnCalendar=*-*-* *:00,30:00", timer.read_text())
+                self.assertIn("--scheduled-gecko", (units / "pear-music-gecko-update.service").read_text())
             licenses = stage / "usr/share/licenses/pear-music-bin"
             self.assertEqual((licenses / "libjpeg-copyright").is_file(), native)
             self.assertEqual((licenses / "sharpcaster-copyright").is_file(), avalonia)

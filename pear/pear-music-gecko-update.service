@@ -1,0 +1,13 @@
+[Unit]
+Description=Update Pear Music's private Firefox Nightly
+ConditionFileIsExecutable=%h/.local/share/pear-music/gecko/current/firefox
+ConditionPathExists=!%h/.local/share/pear-music/gecko/.no-auto-update
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/pear-music --scheduled-gecko
+TimeoutStartSec=12min
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes

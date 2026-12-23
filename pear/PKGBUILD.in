@@ -6,8 +6,8 @@ pkgdesc='Independent Apple Music client for Wayland with live radio, music video
 arch=('x86_64')
 url='https://github.com/novesce/pear-music'
 license=('GPL-3.0-only' 'MIT' 'OFL-1.1' 'IJG' 'Zlib')
-depends=('ca-certificates' 'curl' 'dbus' 'ffmpeg' 'firefox' 'fontconfig' 'freetype2' 'fribidi'
-         'glibc' 'gnupg' 'harfbuzz' 'jansson' 'libpng'
+depends=('alsa-lib' 'ca-certificates' 'curl' 'dbus' 'ffmpeg' 'fontconfig' 'freetype2' 'fribidi'
+         'glibc' 'gnupg' 'gtk3' 'harfbuzz' 'jansson' 'libpng' 'libxtst'
          'libpulse' 'libxkbcommon' 'mpv' 'openssl-3' 'tar' 'vulkan-icd-loader' 'wayland' 'xz' 'zlib')
 optdepends=('vulkan-driver: render the interface on your GPU (Vulkan 1.4 with VK_EXT_descriptor_heap)'
             'pipewire: Auto Mix, stereo spatial effects and live meters'
@@ -31,7 +31,7 @@ package() {
     set -o pipefail
     bsdtar -xOf "$srcdir/$_deb" data.tar.xz |
         bsdtar --no-same-owner --no-acls --no-xattrs --no-fflags -xf - -C "$pkgdir" \
-            ./usr/bin/pear-music ./usr/bin/pear-native ./usr/lib/pear-music ./usr/share/doc/pear-music \
+            ./usr/bin/pear-music ./usr/bin/pear-native ./usr/lib/pear-music ./usr/lib/systemd/user ./usr/share/doc/pear-music \
             ./usr/share/applications/pear-music.desktop ./usr/share/icons/hicolor || return 1
     local app="$pkgdir/usr/lib/pear-music" docs="$pkgdir/usr/share/doc/pear-music" binary
     for binary in pear-native pear-cider-worker pear-studio-worker pear-atmos; do
