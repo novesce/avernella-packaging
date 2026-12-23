@@ -168,12 +168,15 @@ echo license > "$1/usr/share/doc/pear-music/libjpeg-copyright"
                                              env=self.env, text=True)
             self.assertEqual("_native=" in recipe, avalonia)
             self.assertNotRegex(recipe, r"@[A-Z]+@")
+            (out / "PKGBUILD").write_text(recipe)
             if not avalonia:
                 for name in ("libfontconfig1", "libfribidi0", "libharfbuzz0b"):
                     self.assertIn(name, deps)
-                for name in ("fontconfig", "fribidi", "harfbuzz"):
-                    self.assertIn(f"'{name}'", recipe)
-            (out / "PKGBUILD").write_text(recipe)
+                dependencies = subprocess.check_output(
+                    ["bash", "-ec", 'source ./PKGBUILD; printf "%s\\n" "${depends[@]}"'],
+                    cwd=out, text=True, env=self.env).splitlines()
+                for name in ("firefox", "fontconfig", "fribidi", "harfbuzz"):
+                    self.assertIn(name, dependencies)
             stage = out / "pkg"
             stage.mkdir()
             subprocess.run(["bash", "-ec", 'source ./PKGBUILD; package'], cwd=out, check=True,

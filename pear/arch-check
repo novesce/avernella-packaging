@@ -40,6 +40,10 @@ if [[ $avalonia == true ]]; then
     elves=("$app/pear-music" "$app/pear-atmos" "$app/createdump" "$app"/*.so)
 else
     [[ $(readlink -f /usr/bin/pear-music) == "$app/pear-native" && -x /usr/bin/mpv && -x /usr/bin/ffmpeg ]]
+    # A clean install must provide the browser Pear launches for Apple sign-in.
+    grep -Eq '^[[:space:]]*depends = firefox$' .SRCINFO
+    test -x /usr/bin/firefox
+    runuser -u builder -- timeout 15s /usr/bin/firefox --version
     test ! -e /usr/share/applications/pear-music-native.desktop
     grep -Fq 'license = IJG' .SRCINFO
     if grep -Eq 'depends = (dotnet|icu|gtk3|libx11)' .SRCINFO; then exit 1; fi

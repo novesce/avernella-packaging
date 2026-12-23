@@ -123,8 +123,10 @@ used [their own recipe](pear/PKGBUILD-avalonia.in). The cutoff lives in
 [pear/avalonia-version](pear/avalonia-version), so older queued revisions
 still build as they did.
 
-Use **Preferences → Private Gecko** to install a verified copy
-of Firefox Nightly for Pear, or use a native Firefox installation. See the
+The Arch package installs Firefox for Apple Music sign-in. Pear uses its own
+profile. On older Arch installs, run `sudo pacman -S --needed firefox`.
+On either distribution, **Preferences → Private Gecko** can install a
+verified copy of Firefox Nightly just for Pear. See the
 [client README](https://github.com/novesce/pear-music#binary-packages)
 for sign-in, optional features and per-user installs.
 
